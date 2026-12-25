@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="lavender" data-mode="auto" data-size="m">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compass · an AI trained from scratch</title>
+<meta name="description" content="Compass is a small AI language model built and trained from scratch by Sai Sri Manoj Kadimisetty. It runs entirely in your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧭</text></svg>">
+<style>
+  /* ---------- Themes: an accent colour per theme, light and dark surfaces ---------- */
+  :root { --accent: #875a7b; --accent-2: #b07aa1; }
+  [data-theme="lavender"] { --accent: #875a7b; --accent-2: #b07aa1; }
+  [data-theme="ocean"]    { --accent: #1a73e8; --accent-2: #4f9bff; }
+  [data-theme="mint"]     { --accent: #0f9d74; --accent-2: #36c296; }
+  [data-theme="sunset"]   { --accent: #e8590c; --accent-2: #ff8a3d; }
+  [data-theme="rose"]     { --accent: #d6336c; --accent-2: #f06595; }
+  [data-theme="slate"]    { --accent: #3b4a63; --accent-2: #5d6f8c; }
+
+  :root, [data-mode="light"] {
+    --bg: #f6f6f9; --surface: #ffffff; --surface-2: #f1f1f5; --line: #e4e4ea;
+    --text: #1f2330; --muted: #6b7183; --shadow: 0 1px 2px rgba(20,20,40,.06), 0 4px 14px rgba(20,20,40,.06);
+  }
+  [data-mode="dark"] {
+    --bg: #14161c; --surface: #1c1f27; --surface-2: #242833; --line: #2f3442;
+    --text: #e9ebf0; --muted: #a0a7b6; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25);
+  }
+  @media (prefers-color-scheme: dark) {
+    [data-mode="auto"] {
+      --bg: #14161c; --surface: #1c1f27; --surface-2: #242833; --line: #2f3442;
+      --text: #e9ebf0; --muted: #a0a7b6; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25);
+      }
+  }
+  :root { --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+  [data-mode="dark"] { --accent-soft: color-mix(in srgb, var(--accent) 26%, var(--surface)); }
+  @media (prefers-color-scheme: dark) { [data-mode="auto"] { --accent-soft: color-mix(in srgb, var(--accent) 26%, var(--surface)); } }
+  [data-size="s"] { font-size: 14px; } [data-size="m"] { font-size: 16px; } [data-size="l"] { font-size: 18.5px; }
+  [data-mode="dark"] .tile .ti { background: var(--surface-2) !important; }
+  @media (prefers-color-scheme: dark) { [data-mode="auto"] .tile .ti { background: var(--surface-2) !important; } }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); display: flex; overflow: hidden;
+    font: 1em/1.6 "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  /* ---------- Sidebar ---------- */
+  aside { width: 268px; flex: 0 0 268px; background: var(--surface); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; padding: 16px 12px; gap: 8px; transition: transform .25s; z-index: 20; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 12px; }
+  .brand .mark { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 21px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: var(--shadow); }
+  .brand b { font-size: 1.12em; display: block; line-height: 1.1; }
+  .brand small { color: var(--muted); font-size: .76em; }
+  .new { display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px;
+    background: var(--accent); color: #fff; padding: 11px; font-weight: 600; box-shadow: var(--shadow); }
+  .new:hover { filter: brightness(1.07); }
+  .section { font-size: .74em; font-weight: 700; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; padding: 14px 8px 4px; }
+  .history { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  .history button { text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .92em; }
+  .history button:hover { background: var(--surface-2); }
+  .history button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .history .empty { color: var(--muted); font-size: .86em; padding: 6px 10px; }
+  .side-btn { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 10px; border-radius: 10px; text-align: left; }
+  .side-btn:hover { background: var(--surface-2); }
+  .side-btn .ic { width: 30px; height: 30px; border-radius: 9px; background: var(--accent-soft); display: grid; place-items: center; }
+
+  /* ---------- Main ---------- */
+  .app { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 12px 20px; }
+  .menu { display: none; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; width: 40px; height: 40px; }
+  .status { display: inline-flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line);
+    padding: 6px 12px; border-radius: 99px; font-size: .84em; color: var(--muted); box-shadow: var(--shadow); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #f0ad4e; }
+  .dot.on { background: #2fb171; }
+  .spacer { flex: 1; }
+  .icon-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 12px;
+    display: inline-flex; gap: 6px; align-items: center; box-shadow: var(--shadow); font-size: .9em; }
+  .icon-btn:hover { border-color: var(--accent); }
+  main { flex: 1; overflow-y: auto; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 8px 22px 30px; }
+
+  .hero { text-align: center; padding: 5vh 0 8px; }
+  .hero .badge { font-size: 52px; width: 92px; height: 92px; margin: 0 auto; border-radius: 28px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 35%, transparent); }
+  .hero h2 { font-size: 1.9em; margin: 18px 0 6px; font-weight: 700; letter-spacing: -.01em; }
+  .hero p { color: var(--muted); margin: 0 auto; max-width: 540px; }
+  .loader { max-width: 440px; margin: 22px auto 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .bar { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+  .bar div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 99px; transition: width .2s; }
+  .loader p { margin: 8px 0 0; font-size: .84em; color: var(--muted); }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; margin-top: 26px; }
+  .tile { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 18px; padding: 14px;
+    box-shadow: var(--shadow); transition: transform .12s, border-color .12s; }
+  .tile:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .tile .ti { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 21px; margin-bottom: 10px; }
+  .tile b { display: block; font-size: .95em; }
+  .tile span { display: block; color: var(--muted); font-size: .84em; margin-top: 2px; }
+
+  .msg { display: flex; gap: 12px; margin: 20px 0; }
+  .msg .av { flex: 0 0 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; }
+  .msg.assistant .av { background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+  .msg.user { flex-direction: row-reverse; }
+  .msg.user .av { background: var(--surface-2); border: 1px solid var(--line); }
+  .bubble { max-width: min(640px, 85%); padding: 12px 16px; border-radius: 18px; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.user .bubble { background: var(--accent); color: #fff; border-top-right-radius: 6px; }
+  .msg.assistant .bubble { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); border-top-left-radius: 6px; }
+  .who { font-size: .78em; font-weight: 700; color: var(--accent); margin-bottom: 2px; }
+  .safe-note { margin-top: 10px; padding: 8px 12px; border-radius: 10px; font-size: .85em; white-space: normal; background: color-mix(in srgb, #f5a524 14%, var(--surface)); border: 1px solid color-mix(in srgb, #f5a524 45%, var(--line)); }
+  .safe-note.urgent { background: color-mix(in srgb, #e5484d 14%, var(--surface)); border-color: color-mix(in srgb, #e5484d 50%, var(--line)); }
+  .tools { margin-top: 8px; display: flex; gap: 6px; }
+  .tools button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; font-size: .78em; padding: 3px 9px; color: var(--muted); }
+  .tools button:hover { color: var(--accent); border-color: var(--accent); }
+  .cursor { display: inline-block; width: 8px; height: 1em; background: var(--accent); vertical-align: -2px; margin-left: 2px;
+    border-radius: 2px; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  footer { padding: 6px 22px 14px; }
+  .composer { max-width: 820px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end; background: var(--surface);
+    border: 1.5px solid var(--line); border-radius: 20px; padding: 8px 8px 8px 18px; box-shadow: var(--shadow); }
+  .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  textarea { flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; max-height: 180px; padding: 7px 0; }
+  .send { flex: 0 0 42px; height: 42px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font-size: 1.15em; }
+  .send:disabled { opacity: .35; cursor: default; }
+  .note { max-width: 820px; margin: 8px auto 0; text-align: center; color: var(--muted); font-size: .76em; }
+  .note a { color: inherit; }
+
+  /* ---------- Theme panel ---------- */
+  dialog { border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--text); padding: 22px 24px;
+    width: min(460px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(15,15,30,.45); backdrop-filter: blur(2px); }
+  dialog h3 { margin: 0 0 4px; font-size: 1.2em; }
+  dialog .sub { color: var(--muted); font-size: .88em; margin: 0 0 16px; }
+  .label { font-weight: 650; font-size: .86em; margin: 16px 0 8px; }
+  .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .sw { border: 2px solid var(--line); background: var(--surface-2); border-radius: 14px; padding: 10px; display: flex; align-items: center; gap: 8px; font-size: .88em; }
+  .sw i { width: 22px; height: 22px; border-radius: 50%; display: block; flex: 0 0 22px; }
+  .sw[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 650; }
+  .seg { display: flex; background: var(--surface-2); border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; border: 0; background: none; padding: 8px; border-radius: 9px; font-size: .88em; }
+  .seg button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow); color: var(--accent); font-weight: 650; }
+  .done { margin-top: 20px; width: 100%; border: 0; border-radius: 12px; background: var(--accent); color: #fff; padding: 11px; font-weight: 600; }
+  .about li { margin: 5px 0; }
+
+  .scrim { display: none; }
+  @media (max-width: 820px) {
+    aside { position: fixed; inset: 0 auto 0 0; transform: translateX(-100%); box-shadow: var(--shadow); }
+    body.side-open aside { transform: none; }
+    body.side-open .scrim { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 10; }
+    .menu { display: grid; place-items: center; }
+    .topbar { padding: 10px 14px; }
+    .icon-btn .txt { display: none; }
+    .wrap { padding: 4px 14px 24px; }
+    footer { padding: 6px 12px 12px; }
+    .hero h2 { font-size: 1.55em; }
+    .tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tile { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+<aside id="side">
+  <div class="brand"><div class="mark">🧭</div><div><b>Compass</b><small>Find your direction</small></div></div>
+  <button class="new" id="newBtn">＋ New chat</button>
+  <div class="section">Recent chats</div>
+  <div class="history" id="history"></div>
+  <button class="side-btn" id="themeBtn2"><span class="ic">🎨</span>Themes</button>
+  <button class="side-btn" id="aboutBtn"><span class="ic">ℹ️</span>About Compass</button>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<div class="app">
+  <div class="topbar">
+    <button class="menu" id="menuBtn" aria-label="Menu">☰</button>
+    <span class="status"><span class="dot" id="dot"></span><span id="statusText">Loading Compass…</span></span>
+    <span class="spacer"></span>
+    <button class="icon-btn" id="themeBtn">🎨 <span class="txt">Theme</span></button>
+  </div>
+  <main id="main"><div class="wrap" id="chat"></div></main>
+  <footer>
+    <div class="composer">
+      <textarea id="input" rows="1" placeholder="Ask Compass anything…" disabled></textarea>
+      <button class="send" id="send" disabled aria-label="Send">➤</button>
+    </div>
+    <div class="note">Compass is a small experimental model and often gets facts wrong, so check anything important.
+      Built from scratch by <a href="https://github.com/ManojKadimisetty" target="_blank" rel="noopener">Sai Sri Manoj Kadimisetty</a>.</div>
+  </footer>
+</div>
+
+<dialog id="themes">
+  <h3>🎨 Make it yours</h3>
+  <p class="sub">Pick a colour, light or dark, and a comfortable text size. Saved on this device.</p>
+  <div class="label">Colour</div>
+  <div class="swatches" id="swatches"></div>
+  <div class="label">Appearance</div>
+  <div class="seg" id="modes">
+    <button data-mode="light">☀️ Light</button><button data-mode="dark">🌙 Dark</button><button data-mode="auto">🖥️ Auto</button>
+  </div>
+  <div class="label">Text size</div>
+  <div class="seg" id="sizes">
+    <button data-size="s">Small</button><button data-size="m">Medium</button><button data-size="l">Large</button>
+  </div>
+  <form method="dialog"><button class="done">Done</button></form>
+</dialog>
+
+<dialog id="about" class="about">
+  <h3>🧭 About Compass</h3>
+  <p>Compass is a GPT-style language model built and trained from zero by <b>Sai Sri Manoj Kadimisetty</b>, with no pretrained weights.</p>
+  <ul>
+    <li><b>Size:</b> <span id="aboutSize">about 50 million parameters (8 transformer layers)</span></li>
+    <li><b>Learned from:</b> Wikipedia (Simple English and English) and 15,000 Databricks Dolly questions and answers</li>
+    <li><b>Trained on:</b> free NVIDIA T4 GPUs on Kaggle</li>
+    <li><b>Runs on:</b> your own device. Nothing you type leaves your browser.</li>
+  </ul>
+  <p>It's tiny next to ChatGPT, Gemini or Claude, so treat its answers as a starting point, not as facts. For health, legal or money decisions, ask a qualified professional.</p>
+  <p style="font-size:.8em;color:var(--muted)">Training data: Wikipedia contributors (CC BY-SA), Databricks Dolly 15k (CC BY-SA 3.0).</p>
+  <form method="dialog"><button class="done">Close</button></form>
+</dialog>
+
+<script id="engine" type="text/plain">// Compass inference engine: byte-level BPE tokenizer + GPT forward pass with KV cache.
+// Runs in a browser Web Worker or in Node (for testing). No dependencies.
+
+// ---------------- Tokenizer (GPT-2 style byte-level BPE) ----------------
+function bytesToUnicode() {
+  const bs = [];
+  for (let i = 33; i <= 126; i++) bs.push(i);
+  for (let i = 161; i <= 172; i++) bs.push(i);
+  for (let i = 174; i <= 255; i++) bs.push(i);
+  const cs = bs.slice();
+  let n = 0;
+  for (let b = 0; b < 256; b++) {
+    if (!bs.includes(b)) { bs.push(b); cs.push(256 + n); n++; }
+  }
+  const enc = {}, dec = {};
+  bs.forEach((b, i) => { enc[b] = String.fromCharCode(cs[i]); dec[String.fromCharCode(cs[i])] = b; });
+  return { enc, dec };
+}
+
+class Tokenizer {
+  constructor({ vocab, merges }) {
+    this.vocab = vocab;
+    this.inv = {};
+    for (const [t, i] of Object.entries(vocab)) this.inv[i] = t;
+    this.ranks = new Map();
+    merges.forEach((m, i) => this.ranks.set(m, i));
+    const { enc, dec } = bytesToUnicode();
+    this.byteEnc = enc; this.byteDec = dec;
+    this.cache = new Map();
+    this.pat = /'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
+    this.utf8 = new TextEncoder();
+  }
+  bpe(word) {
+    if (this.cache.has(word)) return this.cache.get(word);
+    let parts = Array.from(word);
+    while (parts.length > 1) {
+      let best = -1, bestRank = Infinity;
+      for (let i = 0; i < parts.length - 1; i++) {
+        const r = this.ranks.get(parts[i] + " " + parts[i + 1]);
+        if (r !== undefined && r < bestRank) { bestRank = r; best = i; }
+      }
+      if (best < 0) break;
+      const a = parts[best], b = parts[best + 1], out = [];
+      for (let i = 0; i < parts.length; i++) {
+        if (i < parts.length - 1 && parts[i] === a && parts[i + 1] === b) { out.push(a + b); i++; }
+        else out.push(parts[i]);
+      }
+      parts = out;
+    }
+    this.cache.set(word, parts);
+    return parts;
+  }
+  encode(text) {
+    const ids = [];
+    for (const m of text.matchAll(this.pat)) {
+      const mapped = Array.from(this.utf8.encode(m[0]), b => this.byteEnc[b]).join("");
+      for (const piece of this.bpe(mapped)) {
+        const id = this.vocab[piece];
+        if (id !== undefined) ids.push(id);
+      }
+    }
+    return ids;
+  }
+  decode(ids) {
+    const bytes = [];
+    for (const id of ids) {
+      const t = this.inv[id];
+      if (t === undefined || t.startsWith("<|")) continue;
+      for (const ch of t) { const b = this.byteDec[ch]; if (b !== undefined) bytes.push(b); }
+    }
+    return new TextDecoder("utf-8", { fatal: false }).decode(new Uint8Array(bytes));
+  }
+}
+
+// ---------------- Model ----------------
+function erf(x) { // Abramowitz-Stegun 7.1.26 refined; max error ~1e-7 with this variant
+  const s = Math.sign(x); x = Math.abs(x);
+  const t = 1 / (1 + 0.5 * x);
+  const y = 1 - t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+    t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+  return s * y;
+}
+const gelu = x => 0.5 * x * (1 + erf(x / Math.SQRT2));
+
+class Model {
+  constructor(manifest, buffer) {
+    this.cfg = manifest.config;
+    this.vocabSize = manifest.vocab_size;
+    this.special = manifest.special;
+    this.t = {};
+    for (const e of manifest.tensors) {
+      if (e.dtype === "int8") {
+        const [rows, cols] = e.shape;
+        this.t[e.name] = { q: new Int8Array(buffer, e.offset, rows * cols),
+                           s: new Float32Array(buffer, e.scale_offset, rows), rows, cols };
+      } else {
+        const n = e.shape.reduce((a, b) => a * b, 1);
+        this.t[e.name] = new Float32Array(buffer, e.offset, n);
+      }
+    }
+    this.reset();
+  }
+  reset() {
+    const { n_layer, n_embd, block_size } = this.cfg;
+    this.k = []; this.v = [];
+    for (let l = 0; l < n_layer; l++) {
+      this.k.push(new Float32Array(block_size * n_embd));
+      this.v.push(new Float32Array(block_size * n_embd));
+    }
+    this.pos = 0;
+  }
+  // y = W x for an int8 row-quantized matrix W [rows x cols]
+  matvec(W, x, out) {
+    const { q, s, rows, cols } = W;
+    for (let r = 0; r < rows; r++) {
+      let acc = 0, o = r * cols;
+      for (let c = 0; c < cols; c++) acc += q[o + c] * x[c];
+      out[r] = acc * s[r];
+    }
+    return out;
+  }
+  embedRow(W, row, out) {
+    const { q, s, cols } = W, o = row * cols, sc = s[row];
+    for (let c = 0; c < cols; c++) out[c] = q[o + c] * sc;
+    return out;
+  }
+  layerNorm(x, w, b, out) {
+    const n = x.length; let mean = 0, v = 0;
+    for (let i = 0; i < n; i++) mean += x[i];
+    mean /= n;
+    for (let i = 0; i < n; i++) { const d = x[i] - mean; v += d * d; }
+    const inv = 1 / Math.sqrt(v / n + 1e-5);
+    for (let i = 0; i < n; i++) out[i] = (x[i] - mean) * inv * w[i] + b[i];
+    return out;
+  }
+  // Process one token at position this.pos; returns logits Float32Array(vocab)
+  step(token) {
+    const { n_layer, n_head, n_embd, block_size } = this.cfg;
+    if (this.pos >= block_size) throw new Error("context full");
+    const C = n_embd, H = n_head, D = C / H, t = this.t, p = this.pos;
+    const x = this.embedRow(t["tok_emb.weight"], token, new Float32Array(C));
+    const pe = this.embedRow(t["pos_emb.weight"], p, new Float32Array(C));   // also stored as int8 rows
+    for (let i = 0; i < C; i++) x[i] += pe[i];
+    const h = new Float32Array(C), qkv = new Float32Array(3 * C), att = new Float32Array(C),
+          proj = new Float32Array(C), fc = new Float32Array(4 * C), scores = new Float32Array(p + 1);
+    const scale = 1 / Math.sqrt(D);
+    for (let l = 0; l < n_layer; l++) {
+      const pre = `blocks.${l}.`;
+      this.layerNorm(x, t[pre + "ln1.weight"], t[pre + "ln1.bias"], h);
+      this.matvec(t[pre + "attn.qkv.weight"], h, qkv);
+      const K = this.k[l], V = this.v[l];
+      K.set(qkv.subarray(C, 2 * C), p * C);
+      V.set(qkv.subarray(2 * C, 3 * C), p * C);
+      for (let hd = 0; hd < H; hd++) {
+        const qo = hd * D;
+        let mx = -Infinity;
+        for (let j = 0; j <= p; j++) {
+          let s = 0; const ko = j * C + qo;
+          for (let d = 0; d < D; d++) s += qkv[qo + d] * K[ko + d];
+          s *= scale; scores[j] = s; if (s > mx) mx = s;
+        }
+        let sum = 0;
+        for (let j = 0; j <= p; j++) { scores[j] = Math.exp(scores[j] - mx); sum += scores[j]; }
+        for (let d = 0; d < D; d++) att[qo + d] = 0;
+        for (let j = 0; j <= p; j++) {
+          const w = scores[j] / sum, vo = j * C + qo;
+          for (let d = 0; d < D; d++) att[qo + d] += w * V[vo + d];
+        }
+      }
+      this.matvec(t[pre + "attn.proj.weight"], att, proj);
+      for (let i = 0; i < C; i++) x[i] += proj[i];
+      this.layerNorm(x, t[pre + "ln2.weight"], t[pre + "ln2.bias"], h);
+      this.matvec(t[pre + "mlp.fc.weight"], h, fc);
+      for (let i = 0; i < 4 * C; i++) fc[i] = gelu(fc[i]);
+      this.matvec(t[pre + "mlp.proj.weight"], fc, proj);
+      for (let i = 0; i < C; i++) x[i] += proj[i];
+    }
+    this.layerNorm(x, t["ln_f.weight"], t["ln_f.bias"], h);
+    this.pos++;
+    return this.matvec(t["tok_emb.weight"], h, new Float32Array(this.vocabSize)); // tied output head
+  }
+}
+
+// ---------------- Sampling (same settings as the training notebook) ----------------
+function sample(logits, recent, { temperature = 0.7, topK = 40, repPenalty = 1.15, rand = Math.random } = {}) {
+  const l = Float32Array.from(logits, v => v / Math.max(temperature, 1e-5));
+  for (const id of new Set(recent)) l[id] = l[id] > 0 ? l[id] / repPenalty : l[id] * repPenalty;
+  const idx = Array.from(l.keys()).sort((a, b) => l[b] - l[a]).slice(0, topK);
+  const mx = l[idx[0]];
+  const p = idx.map(i => Math.exp(l[i] - mx));
+  const sum = p.reduce((a, b) => a + b, 0);
+  let r = rand() * sum;
+  for (let i = 0; i < idx.length; i++) { r -= p[i]; if (r <= 0) return idx[i]; }
+  return idx[idx.length - 1];
+}
+
+// Generate an answer token by token. onToken(textSoFar) is called as text grows.
+function* answerStream(model, tok, question, opts = {}) {
+  const sp = model.special;
+  const prompt = [sp["<|user|>"], ...tok.encode(" " + question.trim()), sp["<|assistant|>"]];
+  const maxNew = opts.maxNewTokens || 200;
+  const room = model.cfg.block_size - maxNew;
+  const ctx = prompt.slice(-Math.max(8, room));
+  model.reset();
+  let logits;
+  for (const id of ctx) logits = model.step(id);
+  const all = ctx.slice(), out = [];
+  for (let i = 0; i < maxNew && model.pos < model.cfg.block_size; i++) {
+    const next = opts.greedy ? logits.indexOf(Math.max(...logits)) : sample(logits, all.slice(-64), opts);
+    if (next === sp["<|endoftext|>"]) break;
+    out.push(next); all.push(next);
+    yield { ids: out.slice(), text: tok.decode(out) };
+    logits = model.step(next);
+  }
+}
+
+if (typeof module !== "undefined") module.exports = { Tokenizer, Model, sample, answerStream };
+</script>
+<script>
+/* ---------- Model worker ---------- */
+let MODEL_BASE = null;
+try { if (/^https?:$/.test(location.protocol)) MODEL_BASE = new URL("model/", location.href).href; } catch {}
+const workerSrc = document.getElementById("engine").textContent +
+  "\nconst BASE = " + JSON.stringify(MODEL_BASE) + ";" + `
+let model, tok;
+async function load() {
+  const man = await (await fetch(BASE + "model.json")).json();
+  tok = new Tokenizer(await (await fetch(BASE + "tokenizer.json")).json());
+  let done = 0, total = 0; const parts = [];
+  for (const e of man.tensors) {
+    const n = e.shape.reduce((a, b) => a * b, 1);
+    total = Math.max(total, e.dtype === "int8" ? e.scale_offset + 4 * e.shape[0] : e.offset + 4 * n);
+  }
+  for (const s of man.shards) {
+    const reader = (await fetch(BASE + s)).body.getReader();
+    for (;;) {
+      const { done: end, value } = await reader.read();
+      if (end) break;
+      parts.push(value); done += value.length;
+      postMessage({ type: "progress", done, total });
+    }
+  }
+  const buf = new Uint8Array(done); let o = 0;
+  for (const p of parts) { buf.set(p, o); o += p.length; }
+  model = new Model(man, buf.buffer);
+  let params = 0;
+  for (const e of man.tensors) params += e.shape.reduce((a, b) => a * b, 1);
+  postMessage({ type: "ready", params, layers: man.config.n_layer });
+}
+onmessage = (e) => {
+  if (e.data.type !== "ask") return;
+  try {
+    let last = "", t0 = performance.now();
+    for (const s of answerStream(model, tok, e.data.q, { maxNewTokens: 220 })) {
+      last = s.text;
+      if (performance.now() - t0 > 40) { postMessage({ type: "partial", text: last }); t0 = performance.now(); }
+    }
+    postMessage({ type: "done", text: last });
+  } catch (err) { postMessage({ type: "done", text: "Sorry, something went wrong: " + err.message }); }
+};
+if (!BASE) postMessage({ type: "error", message: "open this page from its website, where the model folder sits next to it" });
+else load().catch(err => postMessage({ type: "error", message: err.message }));
+`;
+let worker;
+try { worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }))); }
+catch (err) { worker = { postMessage() {}, set onmessage(f) { setTimeout(() => f({ data: { type: "error", message: "this browser view can't run Compass. Open the page from its website" } }), 0); } }; }
+
+/* ---------- Saved settings and chats (this device only) ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
+};
+const $ = id => document.getElementById(id);
+const root = document.documentElement;
+
+const THEMES = [["lavender", "Lavender", "#875a7b"], ["ocean", "Ocean", "#1a73e8"], ["mint", "Mint", "#0f9d74"],
+                ["sunset", "Sunset", "#e8590c"], ["rose", "Rose", "#d6336c"], ["slate", "Slate", "#3b4a63"]];
+const prefs = Object.assign({ theme: "lavender", mode: "auto", size: "m" }, store.get("prefs", {}));
+function applyPrefs() {
+  root.dataset.theme = prefs.theme; root.dataset.mode = prefs.mode; root.dataset.size = prefs.size;
+  document.querySelectorAll("#swatches .sw").forEach(b => b.setAttribute("aria-pressed", b.dataset.theme === prefs.theme));
+  document.querySelectorAll("#modes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === prefs.mode));
+  document.querySelectorAll("#sizes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.size === prefs.size));
+  store.set("prefs", prefs);
+}
+$("swatches").innerHTML = THEMES.map(([id, name, c]) => `<button class="sw" data-theme="${id}"><i style="background:${c}"></i>${name}</button>`).join("");
+document.querySelectorAll("#swatches .sw").forEach(b => b.onclick = () => { prefs.theme = b.dataset.theme; applyPrefs(); });
+document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { prefs.mode = b.dataset.mode; applyPrefs(); });
+document.querySelectorAll("#sizes button").forEach(b => b.onclick = () => { prefs.size = b.dataset.size; applyPrefs(); });
+applyPrefs();
+
+/* ---------- Safety: fixed guidance for emergencies and for health, legal and money questions ---------- */
+const SAFETY = [
+  { kind: "urgent", re: /\b(suicid\w*|kill (myself|me)|end (my|it all)|self[- ]?harm|hurt myself|overdos\w*|chest pain|heart attack|having a stroke|can'?t breathe|not breathing|unconscious|severe bleeding|poisoned|poisoning)\b/i,
+    reply: "This sounds like it could be an emergency, and I'm not able to help safely with it. Please get help from a person right now: in India, call 112 (emergency) or go to the nearest hospital. If you're thinking about harming yourself, you can call Tele-MANAS on 14416, free and available 24 hours. If you're outside India, call your local emergency number." },
+  { kind: "health", re: /\b(symptom\w*|diagnos\w*|disease|illness|infection|fever|pain|medicine|medication|tablet|dose|dosage|drug|pregnan\w*|vaccin\w*|cancer|diabet\w*|blood pressure|doctor|treatment|cure|therapy|allerg\w*|injur\w*|depress\w*|anxiety)\b/i,
+    note: "Health note: Compass is a small experimental AI and can be wrong. For any health question, please talk to a doctor or pharmacist." },
+  { kind: "legal", re: /\b(legal|lawyer|advocate|lawsuit|sue|court|police|arrest\w*|bail|divorce|custody|contract|agreement|will and testament|property dispute|my rights|file an fir|section \d+|ipc|bns)\b/i,
+    note: "Legal note: Compass isn't a lawyer and can be wrong. For your own situation, please speak to a qualified lawyer." },
+  { kind: "money", re: /\b(invest\w*|stock\w*|share price|shares|mutual fund\w*|crypto\w*|bitcoin|trading|loan|emi|tax\w*|insurance|retire\w*|portfolio|buy or sell)\b/i,
+    note: "Money note: Compass can explain ideas but can't give financial advice, and it can be wrong. For decisions about your money, please speak to a qualified advisor." },
+];
+function safetyCheck(q) { return SAFETY.find(s => s.re.test(q)) || null; }
+function addNote(text, urgent) {
+  const b = bubble && bubble.parentElement; if (!b) return;
+  const n = document.createElement("div"); n.className = "safe-note" + (urgent ? " urgent" : ""); n.textContent = text;
+  b.insertBefore(n, b.querySelector(".tools"));
+}
+
+/* ---------- Chat UI ---------- */
+const TILES = [
+  ["🔬", "#e3f2fd", "Science", "What is photosynthesis?"], ["💰", "#fff4e0", "Money", "What is inflation?"],
+  ["💻", "#ede7f6", "Technology", "What is a computer program?"], ["🪐", "#e6f7ef", "Space", "What is the largest planet in the solar system?"],
+  ["🏛️", "#fdecea", "History & society", "What is democracy?"], ["⚖️", "#eef1f6", "Law & business", "What is a contract?"],
+  ["🍳", "#fff8e1", "Daily life", "How do I make tea?"], ["🧭", "#f4ecf2", "Meet Compass", "Who are you?"],
+];
+let pendingSafety = null;
+let chats = store.get("chats", []), current = null, ready = false, busy = false, bubble = null;
+const chatEl = $("chat"), input = $("input"), send = $("send"), main = $("main");
+
+function renderHistory() {
+  const h = $("history");
+  h.innerHTML = chats.length ? "" : `<div class="empty">Your chats will appear here.</div>`;
+  chats.slice().reverse().forEach(c => {
+    const b = document.createElement("button");
+    b.textContent = c.title; b.className = current && c.id === current.id ? "active" : "";
+    b.onclick = () => { if (!busy) { openChat(c.id); document.body.classList.remove("side-open"); } };
+    h.appendChild(b);
+  });
+}
+function showHome() {
+  chatEl.innerHTML = `
+    <div class="hero">
+      <div class="badge">🧭</div>
+      <h2>Stuck somewhere? Ask Compass.</h2>
+      <p>A friendly AI that knows the basics of many subjects. Built and trained from scratch, and it runs right in your browser.</p>
+      ${ready ? "" : `<div class="loader"><div class="bar"><div id="barFill"></div></div><p id="loadText">Getting Compass ready…</p></div>`}
+    </div>
+    <div class="tiles">${TILES.map(([ic, bg, t, q]) =>
+      `<button class="tile" data-q="${q}"><div class="ti" style="background:${bg}">${ic}</div><b>${t}</b><span>${q}</span></button>`).join("")}</div>`;
+  chatEl.querySelectorAll(".tile").forEach(t => t.onclick = () => ask(t.dataset.q));
+}
+function newChat() { if (busy) return; current = null; showHome(); renderHistory(); input.focus(); }
+function openChat(id) {
+  current = chats.find(c => c.id === id); chatEl.innerHTML = "";
+  current.msgs.forEach(m => {
+    bubble = addMsg(m.role, m.text);
+    if (m.note === "urgent") addNote("Compass didn't generate this reply. It's a fixed safety message.", true);
+    else if (m.note) addNote(SAFETY.find(s => s.kind === m.note).note, false);
+  });
+  bubble = null; renderHistory();
+}
+function addMsg(role, text) {
+  if (chatEl.querySelector(".hero")) chatEl.innerHTML = "";
+  const el = document.createElement("div");
+  el.className = "msg " + role;
+  el.innerHTML = role === "user" ? `<div class="av">🙂</div><div class="bubble"></div>`
+    : `<div class="av">🧭</div><div class="bubble"><div class="who">Compass</div><span class="t"></span><div class="tools"><button class="copy">Copy</button></div></div>`;
+  const target = role === "user" ? el.querySelector(".bubble") : el.querySelector(".t");
+  target.textContent = text;
+  const copy = el.querySelector(".copy");
+  if (copy) copy.onclick = () => { navigator.clipboard?.writeText(target.textContent); copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy", 1200); };
+  chatEl.appendChild(el); main.scrollTop = main.scrollHeight;
+  return target;
+}
+function setBubble(text, typing) {
+  if (!bubble) return;
+  bubble.textContent = text.replace(/^\s+/, "");
+  if (typing) { const c = document.createElement("span"); c.className = "cursor"; bubble.appendChild(c); }
+  main.scrollTop = main.scrollHeight;
+}
+function ask(q) {
+  q = q.trim(); if (!q || !ready || busy) return;
+  if (!current) { current = { id: Date.now(), title: q.slice(0, 48), msgs: [] }; chats.push(current); chats = chats.slice(-30); }
+  current.msgs.push({ role: "user", text: q });
+  busy = true; updateSend();
+  addMsg("user", q); bubble = addMsg("assistant", ""); setBubble("", true);
+  input.value = ""; autosize(); renderHistory();
+  pendingSafety = safetyCheck(q);
+  if (pendingSafety && pendingSafety.kind === "urgent") {
+    setBubble(pendingSafety.reply, false); addNote("Compass didn't generate this reply. It's a fixed safety message.", true);
+    current.msgs.push({ role: "assistant", text: pendingSafety.reply, note: "urgent" }); store.set("chats", chats);
+    busy = false; bubble = null; pendingSafety = null; updateSend(); return;
+  }
+  worker.postMessage({ type: "ask", q });
+}
+worker.onmessage = (e) => {
+  const d = e.data;
+  if (d.type === "progress") {
+    const pct = d.total ? Math.min(100, 100 * d.done / d.total) : 0;
+    if ($("barFill")) $("barFill").style.width = pct.toFixed(1) + "%";
+    if ($("loadText")) $("loadText").textContent = `Downloading Compass… ${(d.done / 1048576).toFixed(1)} of ${(d.total / 1048576).toFixed(0)} MB (only the first time)`;
+    $("statusText").textContent = `Loading ${pct.toFixed(0)}%`;
+  } else if (d.type === "ready") {
+    if (d.params) $("aboutSize").textContent = `${d.params < 1e6 ? "under 1" : "about " + Math.round(d.params / 1e6)} million parameters (${d.layers} transformer layers)`;
+    ready = true; $("dot").classList.add("on"); $("statusText").textContent = "Compass is ready";
+    document.querySelector(".loader")?.remove(); input.disabled = false; input.focus(); updateSend();
+  } else if (d.type === "error") {
+    $("statusText").textContent = "Couldn't load Compass";
+    if ($("loadText")) $("loadText").textContent = "Couldn't load Compass: " + d.message;
+  } else {
+    const text = (d.text || "").replace(/^\s+/, "") || (d.type === "done" ? "…" : "");
+    setBubble(text, d.type === "partial");
+    if (d.type === "done") {
+      if (pendingSafety) addNote(pendingSafety.note, false);
+      current.msgs.push({ role: "assistant", text, note: pendingSafety ? pendingSafety.kind : undefined }); store.set("chats", chats);
+      pendingSafety = null;
+      busy = false; bubble = null; updateSend(); input.focus();
+    }
+  }
+};
+function updateSend() { send.disabled = !ready || busy || !input.value.trim(); }
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(180, input.scrollHeight) + "px"; }
+input.addEventListener("input", () => { autosize(); updateSend(); });
+input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input.value); } });
+send.onclick = () => ask(input.value);
+$("newBtn").onclick = () => { newChat(); document.body.classList.remove("side-open"); };
+$("themeBtn").onclick = $("themeBtn2").onclick = () => $("themes").showModal();
+$("aboutBtn").onclick = () => $("about").showModal();
+$("menuBtn").onclick = () => document.body.classList.add("side-open");
+$("scrim").onclick = () => document.body.classList.remove("side-open");
+showHome(); renderHistory();
+</script>
+</body>
+</html>
