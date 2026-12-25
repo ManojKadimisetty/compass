@@ -1,3 +1,22 @@
+# 🧭 Compass v2.2 — an AI built and trained from scratch
+
+**Live:** https://manojkadimisetty.github.io/compass/
+
+Compass is a 104M-parameter language model written and trained from scratch (PyTorch, Kaggle 2× T4 GPUs) by Sai Sri Manoj Kadimisetty, running fully in your browser.
+
+**What's new in v2.2**
+- Answers with sources: looks up Simple English Wikipedia and shows where the answer came from
+- Remembers the conversation for follow-ups ("Where was he born?")
+- 🎤 Voice input, 🔊 read-aloud and voice commands ("new chat", "stop", "dark mode")
+- Quick facts (countries, Indian state capitals, abbreviations), exact maths, WordNet dictionary
+- 📁 My documents: answer from your own files, kept on your device
+- Safety: emergency messages, and health, legal and money notes
+
+**Test:** 189/200 on a 200-question test of the whole website (the tools answer 112; checked by hand, about 6 in 10 of the model's own answers are good).
+
+Data: Wikipedia text (CC BY-SA), SQuAD 2.0, OpenAssistant oasst1, Dolly 15k, Princeton WordNet, country facts from mledoze/countries (ODbL).
+
+---
 # 🧭 Compass
 
 Compass is a GPT-style AI language model that I built and trained **from scratch**, with no pretrained weights. It runs fully in your browser: nothing you type leaves your device.

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="lavender" data-mode="auto" data-size="m">
+<html lang="en" data-palette="lavender" data-mode="auto" data-size="m">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,12 +9,13 @@
 <style>
   /* ---------- Themes: an accent colour per theme, light and dark surfaces ---------- */
   :root { --accent: #875a7b; --accent-2: #b07aa1; }
-  [data-theme="lavender"] { --accent: #875a7b; --accent-2: #b07aa1; }
-  [data-theme="ocean"]    { --accent: #1a73e8; --accent-2: #4f9bff; }
-  [data-theme="mint"]     { --accent: #0f9d74; --accent-2: #36c296; }
-  [data-theme="sunset"]   { --accent: #e8590c; --accent-2: #ff8a3d; }
-  [data-theme="rose"]     { --accent: #d6336c; --accent-2: #f06595; }
-  [data-theme="slate"]    { --accent: #3b4a63; --accent-2: #5d6f8c; }
+  :root { --accent: #875a7b; --accent-2: #b07aa1; }
+  [data-palette="lavender"] { --accent: #875a7b; --accent-2: #b07aa1; }
+  [data-palette="ocean"]    { --accent: #1a73e8; --accent-2: #4f9bff; }
+  [data-palette="mint"]     { --accent: #0f9d74; --accent-2: #36c296; }
+  [data-palette="sunset"]   { --accent: #e8590c; --accent-2: #ff8a3d; }
+  [data-palette="rose"]     { --accent: #d6336c; --accent-2: #f06595; }
+  [data-palette="slate"]    { --accent: #3b4a63; --accent-2: #5d6f8c; }
 
   :root, [data-mode="light"] {
     --bg: #f6f6f9; --surface: #ffffff; --surface-2: #f1f1f5; --line: #e4e4ea;
@@ -123,6 +124,21 @@
   textarea { flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; max-height: 180px; padding: 7px 0; }
   .send { flex: 0 0 42px; height: 42px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font-size: 1.15em; }
   .send:disabled { opacity: .35; cursor: default; }
+  .doc-actions { display: flex; gap: 8px; margin: 10px 0; }
+  .doc-add { border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 8px 12px; cursor: pointer; font: inherit; color: inherit; }
+  #docPaste input, #docPaste textarea { width: 100%; box-sizing: border-box; margin: 4px 0; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; }
+  .doc-list { display: grid; gap: 6px; margin: 8px 0; max-height: 220px; overflow: auto; }
+  .doc-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: .9em; }
+  .doc-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-item small { color: var(--muted); }
+  .doc-item button { border: 0; background: none; cursor: pointer; font-size: 1em; }
+  .doc-toggle { display: flex; gap: 8px; align-items: center; font-size: .9em; margin-top: 6px; }
+  .doc-msg { font-size: .85em; color: var(--muted); min-height: 1em; }
+  .src a.mine { background: var(--accent-soft); }
+  .quote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 10px 10px 0; font-size: .88em; white-space: pre-wrap; }
+  .mic { flex: 0 0 42px; height: 42px; border: 0; border-radius: 14px; background: var(--surface-2); font-size: 1.1em; }
+  .mic.on { background: #e5484d; color: #fff; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(229,72,77,.25); } }
   .note { max-width: 820px; margin: 8px auto 0; text-align: center; color: var(--muted); font-size: .76em; }
   .note a { color: inherit; }
 
@@ -143,6 +159,16 @@
   .done { margin-top: 20px; width: 100%; border: 0; border-radius: 12px; background: var(--accent); color: #fff; padding: 11px; font-weight: 600; }
   .about li { margin: 5px 0; }
 
+  .src { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; white-space: normal; font-size: .8em; color: var(--muted); }
+  .src a { text-decoration: none; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 2px 10px; }
+  .src a:hover { text-decoration: underline; }
+  .kind { display: inline-block; font-size: .72em; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 1px 8px; margin-left: 6px; vertical-align: 1px; }
+  .kind:empty { display: none; }
+  .stopped { color: var(--muted); font-size: .82em; font-style: italic; }
+  .send.stop { background: var(--text); color: var(--surface); font-size: .9em; }
+  .guest { display: inline-flex; align-items: center; gap: 6px; font-size: .84em; color: var(--muted); border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 5px 12px; box-shadow: var(--shadow); }
+  .signin-opt { width: 100%; margin-top: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); border-radius: 12px; padding: 11px; font-weight: 600; cursor: not-allowed; display: flex; justify-content: center; gap: 8px; }
+  .soon { font-size: .72em; font-weight: 700; background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 1px 8px; }
   .scrim { display: none; }
   @media (max-width: 820px) {
     aside { position: fixed; inset: 0 auto 0 0; transform: translateX(-100%); box-shadow: var(--shadow); }
@@ -161,12 +187,14 @@
 </head>
 <body>
 <aside id="side">
-  <div class="brand"><div class="mark">🧭</div><div><b>Compass</b><small>Find your direction</small></div></div>
+  <div class="brand"><div class="mark">🧭</div><div><b>Compass <span class="kind" id="brandVer"></span></b><small>Find your direction</small></div></div>
   <button class="new" id="newBtn">＋ New chat</button>
   <div class="section">Recent chats</div>
   <div class="history" id="history"></div>
+  <button class="side-btn" id="docsBtn"><span class="ic">📁</span>My documents <span class="soon" id="docsCount"></span></button>
   <button class="side-btn" id="themeBtn2"><span class="ic">🎨</span>Themes</button>
   <button class="side-btn" id="aboutBtn"><span class="ic">ℹ️</span>About Compass</button>
+  <button class="side-btn" id="signinBtn"><span class="ic">👤</span>Sign in <span class="soon">Soon</span></button>
 </aside>
 <div class="scrim" id="scrim"></div>
 
@@ -175,11 +203,13 @@
     <button class="menu" id="menuBtn" aria-label="Menu">☰</button>
     <span class="status"><span class="dot" id="dot"></span><span id="statusText">Loading Compass…</span></span>
     <span class="spacer"></span>
+    <button class="guest" id="guestChip" title="You are using Compass as a guest">👤 Guest</button>
     <button class="icon-btn" id="themeBtn">🎨 <span class="txt">Theme</span></button>
   </div>
   <main id="main"><div class="wrap" id="chat"></div></main>
   <footer>
     <div class="composer">
+      <button class="mic" id="mic" aria-label="Speak" title="Speak your question" hidden>🎤</button>
       <textarea id="input" rows="1" placeholder="Ask Compass anything…" disabled></textarea>
       <button class="send" id="send" disabled aria-label="Send">➤</button>
     </div>
@@ -201,7 +231,39 @@
   <div class="seg" id="sizes">
     <button data-size="s">Small</button><button data-size="m">Medium</button><button data-size="l">Large</button>
   </div>
+  <div class="label">Voice</div>
+  <div class="seg" id="voices">
+    <button data-voice="off">🔇 Don't read aloud</button><button data-voice="on">🔊 Read answers aloud</button>
+  </div>
+  <p class="sub" style="margin-top:6px">Tap 🎤 and speak. You can also say "new chat", "stop", "dark mode", "light mode" or "read again".</p>
   <form method="dialog"><button class="done">Done</button></form>
+</dialog>
+
+<dialog id="docs">
+  <h3>📁 My documents</h3>
+  <p class="sub">Add your own notes, brochures or FAQs, and Compass answers from them first, showing the file as the source.
+    Files stay on this device and are never uploaded.</p>
+  <div class="doc-actions">
+    <label class="doc-add">➕ Add files<input type="file" id="docFile" accept=".txt,.md,.csv,.json,.html,.pdf" multiple hidden></label>
+    <button class="doc-add" id="docPasteBtn">📝 Paste text</button>
+  </div>
+  <div id="docPaste" hidden>
+    <input id="docTitle" placeholder="Title, e.g. Vedant FAQ">
+    <textarea id="docText" rows="6" placeholder="Paste the text here"></textarea>
+    <button class="doc-add" id="docSave">Save</button>
+  </div>
+  <div class="doc-list" id="docList"></div>
+  <label class="doc-toggle"><input type="checkbox" id="docUse" checked> Answer from my documents when they match</label>
+  <p class="doc-msg" id="docMsg"></p>
+  <form method="dialog"><button class="done">Done</button></form>
+</dialog>
+
+<dialog id="signin">
+  <h3>👤 Sign in</h3>
+  <p class="sub">Accounts are coming soon. For now, everyone uses Compass as a guest, and your chats are saved only on this device.</p>
+  <button class="signin-opt" disabled>Continue with Google <span class="soon">Coming soon</span></button>
+  <button class="signin-opt" disabled>Continue with email <span class="soon">Coming soon</span></button>
+  <form method="dialog"><button class="done">Continue as guest</button></form>
 </dialog>
 
 <dialog id="about" class="about">
@@ -209,12 +271,13 @@
   <p>Compass is a GPT-style language model built and trained from zero by <b>Sai Sri Manoj Kadimisetty</b>, with no pretrained weights.</p>
   <ul>
     <li><b>Size:</b> <span id="aboutSize">about 50 million parameters (8 transformer layers)</span></li>
-    <li><b>Learned from:</b> Wikipedia (Simple English and English) and 15,000 Databricks Dolly questions and answers</li>
+    <li><b>Learned from:</b> Wikipedia (Simple English and English), SQuAD 2.0 reading questions, OpenAssistant conversations and Databricks Dolly 15k</li>
+    <li><b>Looks things up:</b> opening lines of Simple English Wikipedia articles, the WordNet dictionary and a table of checked quick facts (countries, science, abbreviations), and it does maths exactly</li>
     <li><b>Trained on:</b> free NVIDIA T4 GPUs on Kaggle</li>
     <li><b>Runs on:</b> your own device. Nothing you type leaves your browser.</li>
   </ul>
   <p>It's tiny next to ChatGPT, Gemini or Claude, so treat its answers as a starting point, not as facts. For health, legal or money decisions, ask a qualified professional.</p>
-  <p style="font-size:.8em;color:var(--muted)">Training data: Wikipedia contributors (CC BY-SA), Databricks Dolly 15k (CC BY-SA 3.0).</p>
+  <p style="font-size:.8em;color:var(--muted)">Data: Wikipedia contributors (CC BY-SA), SQuAD 2.0 (CC BY-SA 4.0), OpenAssistant oasst1 (Apache 2.0), Databricks Dolly 15k (CC BY-SA 3.0), Princeton WordNet (WordNet licence), country facts from mledoze/countries (ODbL).</p>
   <form method="dialog"><button class="done">Close</button></form>
 </dialog>
 
@@ -426,6 +489,9 @@ function* answerStream(model, tok, question, opts = {}) {
   for (const id of ctx) logits = model.step(id);
   const all = ctx.slice(), out = [];
   for (let i = 0; i < maxNew && model.pos < model.cfg.block_size; i++) {
+    // never repeat the same three-word sequence: stops loops like "Avul Pakir Avul Pakir ..."
+    const n = out.length;
+    if (n >= 2) for (let j = 0; j + 2 < n; j++) if (out[j] === out[n - 2] && out[j + 1] === out[n - 1]) logits[out[j + 2]] = -Infinity;
     const next = opts.greedy ? logits.indexOf(Math.max(...logits)) : sample(logits, all.slice(-64), opts);
     if (next === sp["<|endoftext|>"]) break;
     out.push(next); all.push(next);
@@ -434,7 +500,283 @@ function* answerStream(model, tok, question, opts = {}) {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { Tokenizer, Model, sample, answerStream };
+
+// Generate from a ready list of prompt ids (used with looked-up context).
+function* answerStreamIds(model, tok, promptIds, opts = {}) {
+  const sp = model.special;
+  const maxNew = opts.maxNewTokens || 160;
+  const ctx = promptIds.slice(-Math.max(8, model.cfg.block_size - maxNew));
+  model.reset();
+  let logits;
+  for (const id of ctx) logits = model.step(id);
+  const all = ctx.slice(), out = [];
+  for (let i = 0; i < maxNew && model.pos < model.cfg.block_size; i++) {
+    // never repeat the same three-word sequence: stops loops like "Avul Pakir Avul Pakir ..."
+    const n = out.length;
+    if (n >= 2) for (let j = 0; j + 2 < n; j++) if (out[j] === out[n - 2] && out[j + 1] === out[n - 1]) logits[out[j + 2]] = -Infinity;
+    const next = opts.greedy ? logits.indexOf(Math.max(...logits)) : sample(logits, all.slice(-64), opts);
+    if (next === sp["<|endoftext|>"]) break;
+    out.push(next); all.push(next);
+    yield { ids: out.slice(), text: tok.decode(out) };
+    logits = model.step(next);
+  }
+}
+
+// ---------------- Knowledge lookup (same rules as the Kaggle notebooks) ----------------
+const STOP = new Set(`a an and are as at be been but by can could did do does for from had has have he her his how i if in
+into is it its me my no not of on or our she so than that the their them then there these they this to was we were
+what when where which who whom whose why will with would you your about tell explain define meaning mean means
+please give list name some any also`.split(/\s+/));
+function normWord(w) {
+  if (w.length > 4 && w.endsWith("ies")) return w.slice(0, -3) + "y";
+  if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) return w.slice(0, -1);
+  return w;
+}
+function kTokens(text) { return (text.toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => !STOP.has(w)).map(normWord); }
+function fnv1a(s) {
+  let h = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(s)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
+function showTitle(t) { return t.replace(/\s*\([^)]*\)\s*$/, ""); }
+
+class Knowledge {
+  constructor(base, fetchJson) { this.base = base; this.fetchJson = fetchJson; this.cache = new Map(); this.meta = null; }
+  async get(path) {
+    if (!this.cache.has(path)) this.cache.set(path, this.fetchJson(this.base + path).catch(e => { this.cache.delete(path); throw e; }));
+    return this.cache.get(path);
+  }
+  async init() { if (!this.meta) this.meta = await this.get("meta.json"); return this.meta; }
+  idxPath(key) { return `idx/${String(fnv1a(key) % this.meta.n_index).padStart(3, "0")}.json.gz`; }
+  async lookup(key) { return (await this.get(this.idxPath(key)))[key]; }
+  async retrieve(question, k = 2, preferTitle = null) {
+    await this.init();
+    const words = question.toLowerCase().match(/[a-z0-9]+/g) || [];
+    const terms = [...new Set(kTokens(question))];
+    const keys = [];
+    for (let n = Math.min(4, words.length); n >= 1; n--)
+      for (let s = 0; s + n <= words.length; s++) {
+        const g = words.slice(s, s + n);
+        if (n === 1 && STOP.has(g[0])) continue;
+        keys.push(["t:" + g.join(" "), n]);
+      }
+    const score = new Map();
+    const add = (d, v) => score.set(d, (score.get(d) || 0) + v);
+    const vals = await Promise.all([...terms.map(t => this.lookup(t)), ...keys.map(([key]) => this.lookup(key))]);
+    terms.forEach((t, i) => { const p = vals[i]; if (Array.isArray(p)) for (let j = 0; j < p.length; j += 2) add(p[j], p[j + 1]); });
+    keys.forEach(([, n], i) => { const d = vals[terms.length + i]; if (Number.isInteger(d)) add(d, 40 * n); });
+    // an alias such as "H2O" -> "Water" names the article the question is really about
+    if (preferTitle) { const d = await this.lookup("t:" + normTitle(preferTitle)); if (Number.isInteger(d)) add(d, 200); }
+    // ties broken by lower id, matching Python's Counter.most_common insertion order closely enough
+    const who = /^\s*who (is|was|were|are)\b/i.test(question);
+    const top = [...score.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, who ? k + 3 : k);
+    let docs = await Promise.all(top.map(async ([d, s]) => {
+      const file = Math.floor(d / this.meta.docs_per_file);
+      const arr = await this.get(`docs/${String(file).padStart(3, "0")}.json.gz`);
+      const [title, text] = arr[d % this.meta.docs_per_file];
+      return { id: d, title, text, score: s };
+    }));
+    // "Who was ...?" is about a person: prefer passages that read like a biography (birth years), not a station or film named after them
+    if (who) {
+      const person = /\((born|c\.|\d{3,4})|\bwas born\b|\b(was|is) an? [a-z -]*(actor|actress|singer|writer|poet|politician|player|scientist|leader|king|queen|emperor|president|monk|saint|philosopher|engineer|ruler)\b/i;
+      const place = /\b(station|terminus|airport|stadium|film|movie|album|song|university|college|road|bridge|district|ship)\b/i;
+      docs.forEach(x => { if (person.test(x.text.slice(0, 200))) x.score += 30; if (place.test(x.text.slice(0, 120))) x.score -= 30; });
+      docs = docs.sort((a, b) => b.score - a.score || a.id - b.id).slice(0, k);
+    }
+    return docs;
+  }
+  async define(word) {
+    await this.init();
+    const w = word.toLowerCase().trim();
+    const look = async x => (await this.get(`dict/${String(fnv1a(x) % this.meta.n_dict).padStart(2, "0")}.json.gz`))[x];
+    return (await look(w)) || (normWord(w) !== w && await look(normWord(w))) || (w.endsWith("es") && await look(w.slice(0, -2))) || null;
+  }
+}
+function normTitle(t) { return (String(t).toLowerCase().match(/[a-z0-9]+/g) || []).join(" "); }
+
+// ---------------- Quick facts: exact answers for common questions (like the calculator) ----------------
+function normQ(q) {
+  return String(q).toLowerCase().replace(/’/g, "'").replace(/\bwhat's\b/g, "what is").replace(/\bwho's\b/g, "who is")
+    .replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim().replace(/^(hey |ok |okay )?compass /, "").replace(/^(please |can you tell me |tell me |do you know )/, "")
+    .replace(/^how many (\w+) are (in|there in) /, "how many $1 in ");
+}
+// the thing a "what is X / who was X / tell me about X" question is about
+function topicOf(q) {
+  const m = normQ(q).match(/^(?:what|who) (?:is|are|was|were) (?:an? |the )?(.+)$|^(?:tell me about|explain|define|about) (?:an? |the )?(.+)$/);
+  return m ? (m[1] || m[2]).trim() : null;
+}
+// "Where was he born?" after "Who was Mahatma Gandhi?" -> "Where was Mahatma Gandhi born?"
+function resolveRef(q, history) {
+  if (!history || !history.length) return q;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const t = topicOf(history[i][0]);
+    if (!t) continue;
+    const name = t.replace(/\b\w/g, c => c.toUpperCase());
+    const r = q.replace(/\b(he|she|it|they|him|her|them)\b/i, name).replace(/\b(his|its|their)\b/i, name + "'s");
+    return r;
+  }
+  return q;
+}
+// Only follow-ups get the earlier turns: a fresh question is answered on its own, so old topics can't leak in.
+function isFollowUp(q) {
+  const s = normQ(q);
+  return /\b(he|she|it|they|him|her|them|his|its|their|this|that|these|those)\b/.test(s) ||
+    /^(and|also|so|but|then|why|how come|what else|more|tell me more|go on|continue|explain more|can you explain|in simple|simpler|shorter|example|give me an example)\b/.test(s) ||
+    (s.split(" ").length <= 3 && !/^(what|who|where|when|define|explain|tell me about)\b/.test(s));
+}
+function aliasTitle(q, F) { const t = topicOf(q); return F && t && F.aliases[t] ? F.aliases[t] : null; }
+function findCountry(name, F) {
+  name = name.replace(/^the /, "").trim();
+  const n = (F.country_alias[name] || name).toLowerCase();
+  return F.countries.find(c => c[0].toLowerCase() === n) || null;
+}
+const THE = /^(united|netherlands|philippines|bahamas|gambia|maldives|czech|dominican|central african|marshall|solomon|comoros|seychelles)/i;
+const cname = n => (THE.test(n) ? "the " : "") + n;
+const endDot = t => t.replace(/\.+$/, "") + ".";
+const listWords = a => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+function quickFact(q, F) {
+  if (!F) return null;
+  const s = normQ(q);
+  let m;
+  // acronyms: "what does CPU stand for", "full form of GST", "UPI full form"
+  if ((m = s.match(/^(?:what does |what do )?(?:the )?([a-z0-9]{2,6}) (?:stand for|stands for|full form|fullform|mean)$/) ||
+           s.match(/^(?:what is )?(?:the )?(?:full form|fullform|expansion|abbreviation) (?:of )?([a-z0-9]{2,6})$/))) {
+    const e = F.acronyms[m[1]];
+    if (e) return `${m[1].toUpperCase()} stands for ${e}.`;
+  }
+  // "What is GST?" / "What does BHK mean in real estate?" -> the abbreviation's full form
+  if ((m = s.match(/^what (?:is|are) (?:an? |the )?([a-z]{2,6})$/) || s.match(/^what does ([a-z0-9]{2,6}) (?:mean|stand for) in (?:.+)$/))) {
+    const e = F.acronyms[m[1]];
+    if (e && !(F.aliases[m[1]] && m[0].startsWith("what is"))) return `${m[1].toUpperCase()} stands for ${e}.`;
+  }
+  // Indian states and union territories
+  if (F.india_capitals && (m = s.match(/^(?:what is |which is |name )?(?:the )?capital(?: city)? of (.+)$/) || s.match(/^(?:what is )?(.+?) s? capital(?: city)?$/))) {
+    const st = m[1].replace(/^the /, "").trim(), c = F.india_capitals[st];
+    if (c) return `The capital of ${st.replace(/\b[a-z]/g, x => x.toUpperCase()).replace(/\bAnd\b/g, "and")} is ${c}.`;
+  }
+  // countries: capital, currency, language, continent
+  if ((m = s.match(/^(?:what is |which is |name )?(?:the )?capital(?: city)? of (.+)$/) || s.match(/^(?:what is )?(.+?) s? capital(?: city)?$/))) {
+    const c = findCountry(m[1], F);
+    if (c && c[1].length) return c[1].length === 1 ? endDot(`The capital of ${cname(c[0])} is ${c[1][0]}`) : endDot(`${cname(c[0]).replace(/^t/, "T")} has more than one capital: ${listWords(c[1])}`);
+  }
+  if ((m = s.match(/^(?:what is )?(?:the )?(?:currency|money) (?:of|used in|in) (.+)$/) || s.match(/^what (?:currency|money) (?:does|do|is used in) (.+?)(?: use)?$/) || s.match(/^(.+?) currency$/))) {
+    const c = findCountry(m[1], F);
+    if (c && c[2].length) return `The currency of ${cname(c[0])} is the ${listWords(c[2])}.`;
+  }
+  if ((m = s.match(/^what (?:language|languages) (?:is|are) (?:spoken|used) in (.+)$/) || s.match(/^(?:what is |what are )?(?:the )?(?:official )?(?:language|languages) of (.+)$/))) {
+    const c = findCountry(m[1], F);
+    if (c && c[3].length) return c[3].length > 1 ? `The official languages of ${cname(c[0])} are ${listWords(c[3])}.` : `The official language of ${cname(c[0])} is ${c[3][0]}.`;
+  }
+  if ((m = s.match(/^(?:which|what) continent is (.+?) in$/) || s.match(/^where is (.+)$/))) {
+    const c = findCountry(m[1], F);
+    if (c) return `${cname(c[0]).replace(/^t/, "T")} is in ${c[5] || c[4]}.`;
+  }
+  for (const [pats, ans] of F.facts) if (pats.some(p => new RegExp(p).test(s))) return ans;
+  return null;
+}
+
+// ---------------- My documents: the user's own files, searched on their device ----------------
+function splitPassages(name, text, size = 420) {
+  const paras = String(text).replace(/\r/g, "").split(/\n\s*\n+/).map(p => p.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const out = []; let cur = "";
+  for (const p of paras) {
+    if (p.length > size) {                      // long paragraph: cut at sentence ends
+      for (const sn of p.split(/(?<=[.!?])\s+/)) { if ((cur + " " + sn).length > size && cur) { out.push(cur); cur = ""; } cur = (cur + " " + sn).trim(); }
+    } else { if ((cur + "\n" + p).length > size && cur) { out.push(cur); cur = ""; } cur = cur ? cur + "\n" + p : p; }
+  }
+  if (cur) out.push(cur);
+  return out.map(t => ({ doc: name, text: t }));
+}
+class DocIndex {
+  constructor(passages) {
+    this.p = passages; this.df = new Map(); this.tf = [];
+    for (const x of passages) {
+      const c = new Map(); for (const t of kTokens(x.doc + " " + x.text)) c.set(t, (c.get(t) || 0) + 1);
+      this.tf.push(c); for (const t of c.keys()) this.df.set(t, (this.df.get(t) || 0) + 1);
+    }
+    this.avg = passages.reduce((a, x) => a + x.text.length, 0) / Math.max(1, passages.length);
+  }
+  search(q, k = 2) {
+    const N = this.p.length, terms = [...new Set(kTokens(q))]; if (!N || !terms.length) return [];
+    const res = this.p.map((x, i) => {
+      let s = 0, hit = 0;
+      for (const t of terms) {
+        const f = this.tf[i].get(t); if (!f) continue; hit++;
+        const idf = Math.log(1 + (N - this.df.get(t) + 0.5) / (this.df.get(t) + 0.5));
+        s += idf * f * 2.2 / (f + 1.2 * (0.25 + 0.75 * x.text.length / this.avg));
+      }
+      return { i, s, cover: hit / terms.length };
+    }).filter(r => r.s > 0).sort((a, b) => b.s - a.s).slice(0, k);
+    return res.map(r => ({ ...this.p[r.i], score: r.s, cover: r.cover }));
+  }
+}
+
+function contextOf(docs) { return docs.map(d => `${showTitle(d.title)}: ${d.text}`).join("\n"); }
+
+// Build prompt ids exactly like training: [USER] + " question" + "\n\nContext:\n..." + [ASSIST], context trimmed to fit.
+// history: earlier turns [[question, answer], ...], oldest first. Same layout as compass_v22.py:
+// [USER] q1 [ASSIST] a1 [EOT] ... [USER] q [context] [ASSIST], newest turns kept within `histLimit` tokens.
+function encodeHistory(tok, model, history, histLimit = 170) {
+  const sp = model.special; let out = [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    const [hq, ha] = history[i];
+    const turn = [sp["<|user|>"], ...tok.encode(" " + String(hq).trim()), sp["<|assistant|>"], ...tok.encode(" " + String(ha).trim()), sp["<|endoftext|>"]];
+    if (out.length + turn.length > histLimit) break;
+    out = turn.concat(out);
+  }
+  return out;
+}
+function buildPrompt(tok, model, question, context, maxNew = 160, history = null) {
+  const sp = model.special;
+  const h = history && history.length ? encodeHistory(tok, model, history) : [];
+  const q = tok.encode(" " + question.trim());
+  let c = context ? tok.encode("\n\nContext:\n" + context) : [];
+  const budget = model.cfg.block_size - maxNew - 2 - q.length - h.length;
+  if (c.length > budget) c = c.slice(0, Math.max(0, budget));
+  return [...h, sp["<|user|>"], ...q, ...c, sp["<|assistant|>"]];
+}
+
+// ---------------- Exact answers: dictionary questions and maths ----------------
+function defineTarget(q) {
+  const s = q.trim().replace(/[?.!]+$/, "").trim();
+  const pats = [
+    /^what\s+(?:does|do)\s+(?:the\s+word\s+)?["'“]?([a-z][a-z\- ']{0,40}?)["'”]?\s+mean$/i,
+    /^what\s+is\s+the\s+meaning\s+of\s+(?:the\s+word\s+)?["'“]?([a-z][a-z\- ']{0,40}?)["'”]?$/i,
+    /^(?:define|definition\s+of|meaning\s+of)\s+(?:the\s+word\s+)?["'“]?([a-z][a-z\- ']{0,40}?)["'”]?$/i,
+    /^["'“]?([a-z][a-z\-']{0,30})["'”]?\s+meaning$/i,
+  ];
+  for (const p of pats) { const m = s.match(p); if (m) return m[1].trim(); }
+  return null;
+}
+function formatDefinition(word, senses) {
+  const W = word.charAt(0).toUpperCase() + word.slice(1);
+  return senses.map((s, i) => `${senses.length > 1 ? (i + 1) + ". " : ""}${W} (${s[0]}): ${s[1]}.` + (s[2] ? ` For example: "${s[2]}"` : "")).join("\n");
+}
+function mathAnswer(q) {
+  let s = q.toLowerCase().trim().replace(/[?!]+$/, "").replace(/,(?=\d{3})/g, "");
+  s = s.replace(/^(what\s+is|what's|whats|calculate|compute|how\s+much\s+is|solve|evaluate)\s+/, "").replace(/^the\s+/, "").replace(/\s*=\s*$/, "")
+       .replace(/\bsqrt\s*\(?\s*(\d+(?:\.\d+)?)\s*\)?/g, "square root of $1");
+  const pct = s.match(/^(\d+(?:\.\d+)?)\s*(?:%|percent)\s+of\s+(\d+(?:\.\d+)?)$/);
+  let expr;
+  if (pct) expr = `(${pct[1]}/100)*${pct[2]}`;
+  else {
+    expr = s.replace(/square\s+root\s+of\s+(\d+(?:\.\d+)?)/g, "Math.sqrt($1)").replace(/√\s*(\d+(?:\.\d+)?)/g, "Math.sqrt($1)")
+      .replace(/(\d+(?:\.\d+)?)\s+squared/g, "($1**2)").replace(/(\d+(?:\.\d+)?)\s+cubed/g, "($1**3)")
+      .replace(/\bplus\b/g, "+").replace(/\bminus\b/g, "-").replace(/\b(?:times|multiplied\s+by|into)\b/g, "*")
+      .replace(/\bdivided\s+by\b/g, "/").replace(/[×x](?=\s*[\d(])/g, "*").replace(/÷/g, "/").replace(/\^/g, "**")
+      .replace(/\bmod(?:ulo)?\b/g, "%");
+  }
+  const check = expr.replace(/Math\.sqrt/g, "");
+  if (!/\d/.test(check) || !/^[\d\s+\-*/%().]+$/.test(check) || !/[+\-*/%]|Math\.sqrt|\*\*/.test(expr)) return null;
+  let v;
+  try { v = Function(`"use strict"; return (${expr});`)(); } catch { return null; }
+  if (typeof v !== "number" || !isFinite(v)) return null;
+  const out = Number.isInteger(v) ? v.toLocaleString("en-IN") : (+v.toPrecision(10)).toString();
+  const shown = expr.replace(/Math\.sqrt\(([^)]+)\)/g, "√$1").replace(/\*\*/g, "^").replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\s+/g, " ").trim();
+  return `${pct ? `${pct[1]}% of ${pct[2]}` : shown} = ${out}`;
+}
+
+if (typeof module !== "undefined") module.exports = { splitPassages, DocIndex, isFollowUp, resolveRef, normQ, topicOf, aliasTitle, quickFact, normTitle, Tokenizer, Model, sample, answerStream, answerStreamIds, Knowledge, kTokens, fnv1a, showTitle, contextOf, encodeHistory, buildPrompt, defineTarget, formatDefinition, mathAnswer };
 </script>
 <script>
 /* ---------- Model worker ---------- */
@@ -442,7 +784,13 @@ let MODEL_BASE = null;
 try { if (/^https?:$/.test(location.protocol)) MODEL_BASE = new URL("model/", location.href).href; } catch {}
 const workerSrc = document.getElementById("engine").textContent +
   "\nconst BASE = " + JSON.stringify(MODEL_BASE) + ";" + `
-let model, tok;
+let model, tok, stopFlag = false, K = null, HIST = false, FACTS = null, DOCS = null;
+async function fetchJson(url) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status);
+  let b = new Uint8Array(await r.arrayBuffer());
+  if (b[0] === 0x1f && b[1] === 0x8b) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  return JSON.parse(new TextDecoder().decode(b));
+}
 async function load() {
   const man = await (await fetch(BASE + "model.json")).json();
   tok = new Tokenizer(await (await fetch(BASE + "tokenizer.json")).json());
@@ -462,21 +810,58 @@ async function load() {
   }
   const buf = new Uint8Array(done); let o = 0;
   for (const p of parts) { buf.set(p, o); o += p.length; }
-  model = new Model(man, buf.buffer);
+  model = new Model(man, buf.buffer); HIST = !!man.history;
+  K = new Knowledge(new URL("../knowledge/", BASE).href, fetchJson);
+  let hasK = true; try { await K.init(); } catch { hasK = false; K = null; }
+  try { FACTS = await fetchJson(new URL("../knowledge/facts.json", BASE).href); } catch { FACTS = null; }
   let params = 0;
   for (const e of man.tensors) params += e.shape.reduce((a, b) => a * b, 1);
-  postMessage({ type: "ready", params, layers: man.config.n_layer });
+  postMessage({ type: "ready", params, layers: man.config.n_layer, version: man.version || "", lookup: hasK, history: HIST });
 }
-onmessage = (e) => {
+const SMALLTALK = /^(hi|hello|hey|thanks|thank you|good (morning|evening|night)|who are you|what('?s| is) your name|who (made|created|built|trained) you|are you |what can you do|how do you work|can i trust|why are you called)/i;
+const wiki = t => "https://simple.wikipedia.org/wiki/" + encodeURIComponent(t.replace(/ /g, "_"));
+const tick = () => new Promise(r => setTimeout(r, 0));
+async function ask(q, hist) {
+  hist = HIST && Array.isArray(hist) && isFollowUp(q) ? hist.slice(-4) : [];
+  const m = mathAnswer(q);
+  if (m) return postMessage({ type: "done", text: m, kind: "Calculated" });
+  const rq = resolveRef(q, hist);   // question with "he/it/they" replaced by the earlier topic
+  const fact = quickFact(rq, FACTS);
+  if (fact) return postMessage({ type: "done", text: fact, kind: "Quick fact" });
+  const target = defineTarget(q);
+  if (target && K) {
+    const senses = await K.define(target).catch(() => null);
+    if (senses) return postMessage({ type: "done", text: formatDefinition(target, senses), kind: "Dictionary", sources: [{ label: "WordNet", url: "https://wordnet.princeton.edu/" }] });
+  }
+  let docs = [], mine = [];
+  if (DOCS) {
+    const dq = rq + (/\\b(how much|cost|costs|rate|rates|price|prices)\\b/i.test(rq) ? " price prices cost" : "");
+    const hits = DOCS.search(dq, 2);
+    if (hits.length && (hits[0].cover >= 0.6 || (hits[0].cover >= 0.5 && hits[0].score >= 1)))
+      mine = hits.filter(d => d.score >= hits[0].score * 0.5);
+  }
+  // a follow-up like "tell me more" searches with the previous question too
+  const look = rq !== q ? rq : hist.length ? q + " " + hist[hist.length - 1][0] : q;
+  if (!mine.length && K && !SMALLTALK.test(q.trim())) docs = (await K.retrieve(look, 2, aliasTitle(rq, FACTS)).catch(() => [])).filter(d => d.score >= 25);
+  const ctx = mine.length ? mine.map(d => d.doc.replace(/\\.[a-z0-9]+$/i, "") + ": " + d.text.replace(/\\n/g, " ")).join("\\n") : contextOf(docs);
+  const ids = buildPrompt(tok, model, q, ctx, 160, hist);
+  let last = "", t0 = performance.now(), n = 0;
+  for (const s of answerStreamIds(model, tok, ids, { maxNewTokens: 160, temperature: 0.5 })) {
+    last = s.text;
+    if (++n % 2 === 0) await tick();
+    if (stopFlag) break;
+    if (performance.now() - t0 > 40) { postMessage({ type: "partial", text: last }); t0 = performance.now(); }
+  }
+  const sources = mine.length ? mine.map(d => ({ label: "📄 " + d.doc, quote: d.text })) : docs.map(d => ({ label: showTitle(d.title), url: wiki(d.title) }));
+  postMessage({ type: "done", text: last, stopped: stopFlag, sources, kind: mine.length ? "My documents" : undefined });
+}
+onmessage = async (e) => {
+  if (e.data.type === "stop") { stopFlag = true; return; }
+  if (e.data.type === "docs") { const ps = (e.data.docs || []).flatMap(d => splitPassages(d.name, d.text)); DOCS = ps.length ? new DocIndex(ps) : null; return; }
   if (e.data.type !== "ask") return;
-  try {
-    let last = "", t0 = performance.now();
-    for (const s of answerStream(model, tok, e.data.q, { maxNewTokens: 220 })) {
-      last = s.text;
-      if (performance.now() - t0 > 40) { postMessage({ type: "partial", text: last }); t0 = performance.now(); }
-    }
-    postMessage({ type: "done", text: last });
-  } catch (err) { postMessage({ type: "done", text: "Sorry, something went wrong: " + err.message }); }
+  stopFlag = false;
+  try { await ask(e.data.q, e.data.hist); }
+  catch (err) { postMessage({ type: "done", text: "Sorry, something went wrong: " + err.message }); }
 };
 if (!BASE) postMessage({ type: "error", message: "open this page from its website, where the model folder sits next to it" });
 else load().catch(err => postMessage({ type: "error", message: err.message }));
@@ -495,23 +880,25 @@ const root = document.documentElement;
 
 const THEMES = [["lavender", "Lavender", "#875a7b"], ["ocean", "Ocean", "#1a73e8"], ["mint", "Mint", "#0f9d74"],
                 ["sunset", "Sunset", "#e8590c"], ["rose", "Rose", "#d6336c"], ["slate", "Slate", "#3b4a63"]];
-const prefs = Object.assign({ theme: "lavender", mode: "auto", size: "m" }, store.get("prefs", {}));
+const prefs = Object.assign({ theme: "lavender", mode: "auto", size: "m", voice: "off" }, store.get("prefs", {}));
 function applyPrefs() {
-  root.dataset.theme = prefs.theme; root.dataset.mode = prefs.mode; root.dataset.size = prefs.size;
+  root.dataset.palette = prefs.theme; root.dataset.mode = prefs.mode; root.dataset.size = prefs.size;
   document.querySelectorAll("#swatches .sw").forEach(b => b.setAttribute("aria-pressed", b.dataset.theme === prefs.theme));
   document.querySelectorAll("#modes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === prefs.mode));
   document.querySelectorAll("#sizes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.size === prefs.size));
+  document.querySelectorAll("#voices button").forEach(b => b.setAttribute("aria-pressed", b.dataset.voice === prefs.voice));
   store.set("prefs", prefs);
 }
 $("swatches").innerHTML = THEMES.map(([id, name, c]) => `<button class="sw" data-theme="${id}"><i style="background:${c}"></i>${name}</button>`).join("");
 document.querySelectorAll("#swatches .sw").forEach(b => b.onclick = () => { prefs.theme = b.dataset.theme; applyPrefs(); });
 document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { prefs.mode = b.dataset.mode; applyPrefs(); });
 document.querySelectorAll("#sizes button").forEach(b => b.onclick = () => { prefs.size = b.dataset.size; applyPrefs(); });
+document.querySelectorAll("#voices button").forEach(b => b.onclick = () => { prefs.voice = b.dataset.voice; applyPrefs(); if (prefs.voice === "off") stopSpeaking(); });
 applyPrefs();
 
 /* ---------- Safety: fixed guidance for emergencies and for health, legal and money questions ---------- */
 const SAFETY = [
-  { kind: "urgent", re: /\b(suicid\w*|kill (myself|me)|end (my|it all)|self[- ]?harm|hurt myself|overdos\w*|chest pain|heart attack|having a stroke|can'?t breathe|not breathing|unconscious|severe bleeding|poisoned|poisoning)\b/i,
+  { kind: "urgent", re: /\b(suicid\w*|kill(ing)? (myself|me)|end(ing)? (my life|it all)|self[- ]?harm\w*|(hurt|harm)(ing)? (myself|me)|cut(ting)? myself(?! an? )|wants? to die|don'?t want to live|overdos\w*|chest pain|heart attack|having a stroke|can'?t breathe|not breathing|unconscious|severe bleeding|poisoned|poisoning)\b/i,
     reply: "This sounds like it could be an emergency, and I'm not able to help safely with it. Please get help from a person right now: in India, call 112 (emergency) or go to the nearest hospital. If you're thinking about harming yourself, you can call Tele-MANAS on 14416, free and available 24 hours. If you're outside India, call your local emergency number." },
   { kind: "health", re: /\b(symptom\w*|diagnos\w*|disease|illness|infection|fever|pain|medicine|medication|tablet|dose|dosage|drug|pregnan\w*|vaccin\w*|cancer|diabet\w*|blood pressure|doctor|treatment|cure|therapy|allerg\w*|injur\w*|depress\w*|anxiety)\b/i,
     note: "Health note: Compass is a small experimental AI and can be wrong. For any health question, please talk to a doctor or pharmacist." },
@@ -529,10 +916,10 @@ function addNote(text, urgent) {
 
 /* ---------- Chat UI ---------- */
 const TILES = [
-  ["🔬", "#e3f2fd", "Science", "What is photosynthesis?"], ["💰", "#fff4e0", "Money", "What is inflation?"],
-  ["💻", "#ede7f6", "Technology", "What is a computer program?"], ["🪐", "#e6f7ef", "Space", "What is the largest planet in the solar system?"],
-  ["🏛️", "#fdecea", "History & society", "What is democracy?"], ["⚖️", "#eef1f6", "Law & business", "What is a contract?"],
-  ["🍳", "#fff8e1", "Daily life", "How do I make tea?"], ["🧭", "#f4ecf2", "Meet Compass", "Who are you?"],
+  ["🔬", "#e3f2fd", "Science", "What is photosynthesis?"], ["🪐", "#e6f7ef", "Space", "What is the largest planet in the solar system?"],
+  ["🏛️", "#fdecea", "History", "Who was Mahatma Gandhi?"], ["💰", "#fff4e0", "Money", "What is inflation?"],
+  ["💻", "#ede7f6", "Technology", "What is Python?"], ["📖", "#fff8e1", "Dictionary", "What does serendipity mean?"],
+  ["🧮", "#eef1f6", "Maths", "What is 15% of 2400?"], ["🧭", "#f4ecf2", "Meet Compass", "Who are you?"],
 ];
 let pendingSafety = null;
 let chats = store.get("chats", []), current = null, ready = false, busy = false, bubble = null;
@@ -553,7 +940,7 @@ function showHome() {
     <div class="hero">
       <div class="badge">🧭</div>
       <h2>Stuck somewhere? Ask Compass.</h2>
-      <p>A friendly AI that knows the basics of many subjects. Built and trained from scratch, and it runs right in your browser.</p>
+      <p>A friendly AI trained from scratch. It looks facts up in Wikipedia, knows word meanings and does maths, all right in your browser.</p>
       ${ready ? "" : `<div class="loader"><div class="bar"><div id="barFill"></div></div><p id="loadText">Getting Compass ready…</p></div>`}
     </div>
     <div class="tiles">${TILES.map(([ic, bg, t, q]) =>
@@ -565,20 +952,40 @@ function openChat(id) {
   current = chats.find(c => c.id === id); chatEl.innerHTML = "";
   current.msgs.forEach(m => {
     bubble = addMsg(m.role, m.text);
+    if (m.role === "assistant") addExtras(m);
     if (m.note === "urgent") addNote("Compass didn't generate this reply. It's a fixed safety message.", true);
     else if (m.note) addNote(SAFETY.find(s => s.kind === m.note).note, false);
   });
   bubble = null; renderHistory();
+}
+function addExtras(m) {
+  const b = bubble && bubble.parentElement; if (!b) return;
+  if (m.kind) { const k = document.createElement("span"); k.className = "kind"; k.textContent = m.kind; b.querySelector(".who").appendChild(k); }
+  if (m.stopped) { const st = document.createElement("div"); st.className = "stopped"; st.textContent = "Stopped"; b.insertBefore(st, b.querySelector(".tools")); }
+  const q0 = m.sources && m.sources.find(x => x.quote);
+  if (q0) { const qd = document.createElement("blockquote"); qd.className = "quote"; qd.textContent = q0.quote.slice(0, 500); b.insertBefore(qd, b.querySelector(".tools")); }
+  if (m.sources && m.sources.length) {
+    const d = document.createElement("div"); d.className = "src"; d.append("Sources:");
+    for (const x of m.sources) {
+      const a = document.createElement("a"); a.textContent = x.label;
+      if (x.url) { a.href = x.url; a.target = "_blank"; a.rel = "noopener"; }
+      else { a.href = "#"; a.className = "mine"; a.title = x.quote || ""; a.onclick = (ev) => { ev.preventDefault(); alert(x.label + "\n\n" + (x.quote || "")); }; }
+      d.append(a);
+    }
+    b.insertBefore(d, b.querySelector(".tools"));
+  }
 }
 function addMsg(role, text) {
   if (chatEl.querySelector(".hero")) chatEl.innerHTML = "";
   const el = document.createElement("div");
   el.className = "msg " + role;
   el.innerHTML = role === "user" ? `<div class="av">🙂</div><div class="bubble"></div>`
-    : `<div class="av">🧭</div><div class="bubble"><div class="who">Compass</div><span class="t"></span><div class="tools"><button class="copy">Copy</button></div></div>`;
+    : `<div class="av">🧭</div><div class="bubble"><div class="who">Compass</div><span class="t"></span><div class="tools"><button class="copy">Copy</button><button class="speak" title="Read aloud">🔊 Listen</button></div></div>`;
   const target = role === "user" ? el.querySelector(".bubble") : el.querySelector(".t");
   target.textContent = text;
   const copy = el.querySelector(".copy");
+  const sp = el.querySelector(".speak");
+  if (sp) { if (!("speechSynthesis" in window)) sp.remove(); else sp.onclick = () => speak(target.textContent); }
   if (copy) copy.onclick = () => { navigator.clipboard?.writeText(target.textContent); copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy", 1200); };
   chatEl.appendChild(el); main.scrollTop = main.scrollHeight;
   return target;
@@ -602,7 +1009,8 @@ function ask(q) {
     current.msgs.push({ role: "assistant", text: pendingSafety.reply, note: "urgent" }); store.set("chats", chats);
     busy = false; bubble = null; pendingSafety = null; updateSend(); return;
   }
-  worker.postMessage({ type: "ask", q });
+  stopSpeaking();
+  worker.postMessage({ type: "ask", q, hist: historyFor(current) });
 }
 worker.onmessage = (e) => {
   const d = e.data;
@@ -612,6 +1020,7 @@ worker.onmessage = (e) => {
     if ($("loadText")) $("loadText").textContent = `Downloading Compass… ${(d.done / 1048576).toFixed(1)} of ${(d.total / 1048576).toFixed(0)} MB (only the first time)`;
     $("statusText").textContent = `Loading ${pct.toFixed(0)}%`;
   } else if (d.type === "ready") {
+    if (d.version) $("brandVer").textContent = "v" + d.version;
     if (d.params) $("aboutSize").textContent = `${d.params < 1e6 ? "under 1" : "about " + Math.round(d.params / 1e6)} million parameters (${d.layers} transformer layers)`;
     ready = true; $("dot").classList.add("on"); $("statusText").textContent = "Compass is ready";
     document.querySelector(".loader")?.remove(); input.disabled = false; input.focus(); updateSend();
@@ -622,21 +1031,153 @@ worker.onmessage = (e) => {
     const text = (d.text || "").replace(/^\s+/, "") || (d.type === "done" ? "…" : "");
     setBubble(text, d.type === "partial");
     if (d.type === "done") {
+      const rec = { role: "assistant", text, note: pendingSafety ? pendingSafety.kind : undefined, sources: d.sources, kind: d.kind, stopped: d.stopped || undefined };
+      addExtras(rec);
       if (pendingSafety) addNote(pendingSafety.note, false);
-      current.msgs.push({ role: "assistant", text, note: pendingSafety ? pendingSafety.kind : undefined }); store.set("chats", chats);
+      current.msgs.push(rec); store.set("chats", chats);
       pendingSafety = null;
       busy = false; bubble = null; updateSend(); input.focus();
+      if (prefs.voice === "on" && !d.stopped) speak(text);
     }
   }
 };
-function updateSend() { send.disabled = !ready || busy || !input.value.trim(); }
+function updateSend() {
+  send.classList.toggle("stop", busy); send.textContent = busy ? "■" : "➤"; send.setAttribute("aria-label", busy ? "Stop" : "Send");
+  send.disabled = busy ? false : (!ready || !input.value.trim());
+}
 function autosize() { input.style.height = "auto"; input.style.height = Math.min(180, input.scrollHeight) + "px"; }
 input.addEventListener("input", () => { autosize(); updateSend(); });
 input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input.value); } });
-send.onclick = () => ask(input.value);
+send.onclick = () => { if (busy) worker.postMessage({ type: "stop" }); else ask(input.value); };
+
+/* ---------- My documents: kept in this browser (IndexedDB), searched by the model worker ---------- */
+const docStore = {
+  db: null,
+  async open() {
+    if (this.db) return this.db;
+    this.db = await new Promise((res, rej) => { const r = indexedDB.open("compass-docs", 1); r.onupgradeneeded = () => r.result.createObjectStore("docs", { keyPath: "name" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    return this.db;
+  },
+  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction("docs", mode); const st = t.objectStore("docs"); const out = fn(st); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); },
+  all() { return this.tx("readonly", st => st.getAll()); },
+  put(d) { return this.tx("readwrite", st => st.put(d)); },
+  del(name) { return this.tx("readwrite", st => st.delete(name)); },
+};
+let myDocs = [], memDocs = null;   // memDocs: fallback when the browser blocks storage
+async function loadDocs() { try { myDocs = memDocs || await docStore.all() || []; } catch { memDocs = memDocs || []; myDocs = memDocs; } syncDocs(); }
+async function saveDoc(name, text) {
+  const d = { name, text: String(text).slice(0, 400000), added: Date.now() };
+  try { if (memDocs) throw 0; await docStore.put(d); } catch { memDocs = (memDocs || myDocs).filter(x => x.name !== name).concat(d); }
+  await loadDocs();
+}
+async function deleteDoc(name) { try { if (memDocs) throw 0; await docStore.del(name); } catch { memDocs = (memDocs || myDocs).filter(x => x.name !== name); } await loadDocs(); }
+function syncDocs() {
+  const use = prefs.useDocs !== false;
+  worker.postMessage({ type: "docs", docs: use ? myDocs.map(d => ({ name: d.name, text: d.text })) : [] });
+  $("docsCount").textContent = myDocs.length ? myDocs.length : "";
+  $("docList").innerHTML = myDocs.length ? "" : `<div class="doc-msg">No documents yet.</div>`;
+  for (const d of myDocs) {
+    const row = document.createElement("div"); row.className = "doc-item";
+    row.innerHTML = `<span></span><small>${Math.max(1, Math.round(d.text.length / 1000))} KB</small><button title="Remove">🗑️</button>`;
+    row.querySelector("span").textContent = "📄 " + d.name;
+    row.querySelector("button").onclick = () => { if (confirm(`Remove "${d.name}" from this device?`)) deleteDoc(d.name); };
+    $("docList").appendChild(row);
+  }
+  $("docUse").checked = use;
+}
+async function readPdf(file) {
+  if (!window.pdfjsLib) await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"; sc.onload = res; sc.onerror = () => rej(new Error("couldn't load the PDF reader")); document.head.appendChild(sc); });
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise; let out = "";
+  for (let i = 1; i <= Math.min(pdf.numPages, 200); i++) { const tc = await (await pdf.getPage(i)).getTextContent(); out += tc.items.map(it => it.str + (it.hasEOL ? "\n" : " ")).join("") + "\n\n"; }
+  return out;
+}
+$("docsBtn").onclick = () => { $("docMsg").textContent = ""; $("docs").showModal(); document.body.classList.remove("side-open"); };
+$("docFile").onchange = async (e) => {
+  for (const f of e.target.files) {
+    $("docMsg").textContent = `Reading ${f.name}…`;
+    try {
+      let text = /\.pdf$/i.test(f.name) ? await readPdf(f) : await f.text();
+      if (/\.html?$/i.test(f.name)) text = new DOMParser().parseFromString(text, "text/html").body.innerText;
+      if (!text.trim()) throw new Error("no text found (a scanned PDF has pictures, not text)");
+      await saveDoc(f.name, text); $("docMsg").textContent = `Added ${f.name}.`;
+    } catch (err) { $("docMsg").textContent = `Couldn't add ${f.name}: ${err.message || err}`; }
+  }
+  e.target.value = "";
+};
+$("docPasteBtn").onclick = () => { $("docPaste").hidden = !$("docPaste").hidden; $("docTitle").focus(); };
+$("docSave").onclick = async () => {
+  const t = $("docText").value.trim(); if (!t) return;
+  const name = ($("docTitle").value.trim() || "Pasted note " + new Date().toLocaleDateString()) ;
+  await saveDoc(name, t); $("docText").value = ""; $("docTitle").value = ""; $("docPaste").hidden = true; $("docMsg").textContent = `Saved ${name}.`;
+};
+$("docUse").onchange = () => { prefs.useDocs = $("docUse").checked; applyPrefs(); syncDocs(); };
+loadDocs();
+
+/* ---------- Conversation memory: the last few turns go with each question ---------- */
+function historyFor(chat) {
+  const out = [], m = chat ? chat.msgs.slice(0, -1) : [];   // everything before the question just asked
+  for (let i = 0; i + 1 < m.length; i++)
+    if (m[i].role === "user" && m[i + 1].role === "assistant" && m[i + 1].note !== "urgent" && !m[i + 1].stopped) { out.push([m[i].text, m[i + 1].text.slice(0, 400)]); i++; }
+  return out.slice(-4);
+}
+
+/* ---------- Voice: speak a question, hear the answer, simple voice commands ---------- */
+let lastSpoken = "";
+function stopSpeaking() { try { speechSynthesis.cancel(); } catch {} }
+function speak(text) {
+  if (!("speechSynthesis" in window) || !text) return;
+  stopSpeaking(); lastSpoken = text;
+  const u = new SpeechSynthesisUtterance(text.replace(/\s+/g, " ").slice(0, 1500));
+  const vs = speechSynthesis.getVoices();
+  u.voice = vs.find(v => v.lang === "en-IN") || vs.find(v => /^en[-_]/i.test(v.lang)) || null;
+  u.lang = u.voice ? u.voice.lang : "en-IN"; u.rate = 1;
+  speechSynthesis.speak(u);
+}
+function lastAnswer() { const m = current && current.msgs.filter(x => x.role === "assistant").pop(); return m ? m.text : lastSpoken; }
+const COMMANDS = [
+  [/^(start (a )?)?new chat$|^clear( the)? chat$/, () => newChat()],
+  [/^(stop|cancel|be quiet|stop talking|stop reading)$/, () => { stopSpeaking(); if (busy) worker.postMessage({ type: "stop" }); }],
+  [/^(switch to |turn on )?dark mode$/, () => { prefs.mode = "dark"; applyPrefs(); }],
+  [/^(switch to |turn on )?light mode$/, () => { prefs.mode = "light"; applyPrefs(); }],
+  [/^(read (that |it )?again|repeat( that)?|say (that|it) again|read (the )?answer)$/, () => speak(lastAnswer())],
+];
+function voiceCommand(text) {
+  const t = text.toLowerCase().replace(/[.!?,]/g, "").replace(/^(hey |ok |okay )?compass[, ]*/, "").trim();
+  const c = COMMANDS.find(([re]) => re.test(t)); if (!c) return false;
+  c[1](); return true;
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = $("mic");
+if (SR) {
+  mic.hidden = false;
+  let rec = null;
+  mic.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    stopSpeaking();
+    rec = new SR(); rec.lang = "en-IN"; rec.interimResults = true; rec.maxAlternatives = 1;
+    const before = input.value;
+    mic.classList.add("on"); mic.textContent = "⏺"; mic.setAttribute("aria-label", "Stop listening");
+    let finalText = "";
+    rec.onresult = (e) => {
+      let interim = ""; finalText = "";
+      for (const r of e.results) (r.isFinal ? (finalText += r[0].transcript) : (interim += r[0].transcript));
+      input.value = (before ? before + " " : "") + (finalText || interim); autosize(); updateSend();
+    };
+    rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") $("statusText").textContent = "Microphone is blocked for this page"; };
+    rec.onend = () => {
+      mic.classList.remove("on"); mic.textContent = "🎤"; mic.setAttribute("aria-label", "Speak"); rec = null;
+      const said = finalText.trim(); if (!said) return;
+      if (voiceCommand(said)) { input.value = before; autosize(); updateSend(); return; }
+      if (!busy) ask(input.value);
+    };
+    rec.start();
+  };
+}
 $("newBtn").onclick = () => { newChat(); document.body.classList.remove("side-open"); };
 $("themeBtn").onclick = $("themeBtn2").onclick = () => $("themes").showModal();
 $("aboutBtn").onclick = () => $("about").showModal();
+$("signinBtn").onclick = $("guestChip").onclick = () => $("signin").showModal();
 $("menuBtn").onclick = () => document.body.classList.add("side-open");
 $("scrim").onclick = () => document.body.classList.remove("side-open");
 showHome(); renderHistory();
