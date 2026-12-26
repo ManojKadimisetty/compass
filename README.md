@@ -1,10 +1,13 @@
-# 🧭 Compass v2.4 — an AI built and trained from scratch
+# 🧭 Compass v2.5 — an AI built and trained from scratch
 
 **Live:** https://manojkadimisetty.github.io/compass/
 
 Compass is a 104M-parameter language model written and trained from scratch (PyTorch, Kaggle 2× T4 GPUs) by Sai Sri Manoj Kadimisetty, running fully in your browser.
 
-**What's new in v2.4: Truth mode**
+**What's new in v2.5: tools (agents)**
+- Compass hands exact jobs to a tool and labels the answer with the tool it used: unit converter (incl. sq ft, sq yd/gaj, acres, guntha), EMI calculator, GST and percent change, simple and compound interest, and dates (days until, day of the week, age)
+
+**In v2.4: Truth mode**
 - Answers are checked against their sources; if the model's words aren't backed by the article, Compass quotes the article instead
 - Says "I'm not sure" when it can't find a source, instead of guessing
 - Fixed answers about itself and for greetings; no live-data guesses (weather, news, prices)

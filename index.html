@@ -605,7 +605,7 @@ const CANNED = [
   [/^\s*(who|what) (are|r) (you|u)\b|\bwhat('?s| is) your name\b|\bintroduce yourself\b|\btell me about (yourself|you)\b/i,
     ME + " I answer questions using Simple English Wikipedia and show where each answer came from. I also do quick facts, maths and word meanings."],
   [/\bwhat can (you|u) do\b|\bhow can you help\b|\bwhat do you do\b|\bhelp me\s*$/i,
-    "I can answer general-knowledge questions with sources from Simple English Wikipedia, give quick facts (capitals, currencies, abbreviations), do exact maths and percentages, explain word meanings, and answer from your own files in 📁 My documents. I'm small, so I'll say when I'm not sure."],
+    "I can answer general-knowledge questions with sources from Simple English Wikipedia, give quick facts (capitals, currencies, abbreviations), explain word meanings, and answer from your own files in 📁 My documents. I also use tools for exact answers: a calculator, unit converter (including sq ft, sq yd, acres and guntha), EMI and interest calculator, GST, and dates (\"how many days until 15 August?\"). I'm small, so I'll say when I'm not sure."],
   [/\bhow (do|does) (you|compass) work\b|\bhow (were|are) you (made|built|trained)\b/i,
     "I'm a decoder-only transformer with 104 million parameters, trained from scratch on English Wikipedia, then taught to answer questions. When you ask something, I look up Simple English Wikipedia, read the best passages and write an answer from them, with the sources shown."],
   [/\bhow old are you\b|\bwhen were you (born|made|created)\b/i,
@@ -862,6 +862,126 @@ function formatDefinition(word, senses) {
   const W = word.charAt(0).toUpperCase() + word.slice(1);
   return senses.map((s, i) => `${senses.length > 1 ? (i + 1) + ". " : ""}${W} (${s[0]}): ${s[1]}.` + (s[2] ? ` For example: "${s[2]}"` : "")).join("\n");
 }
+
+// ---------------- Tools (agents): exact answers that a small model shouldn't guess ----------------
+const UNITS = {
+  length: { m: 1, meter: 1, metre: 1, km: 1000, kilometer: 1000, kilometre: 1000, cm: 0.01, centimeter: 0.01, centimetre: 0.01, mm: 0.001, millimeter: 0.001, mile: 1609.344, mi: 1609.344, ft: 0.3048, foot: 0.3048, feet: 0.3048, inch: 0.0254, in: 0.0254, yard: 0.9144, yd: 0.9144 },
+  mass: { kg: 1, kilogram: 1, g: 0.001, gram: 0.001, mg: 1e-6, milligram: 1e-6, lb: 0.45359237, pound: 0.45359237, oz: 0.028349523125, ounce: 0.028349523125, tonne: 1000, ton: 1000, quintal: 100 },
+  volume: { l: 1, liter: 1, litre: 1, ml: 0.001, milliliter: 0.001, millilitre: 0.001, gallon: 3.785411784, "cubic meter": 1000, "cubic metre": 1000, cup: 0.2365882365 },
+  area: { "sq m": 1, "square meter": 1, "square metre": 1, sqm: 1, "sq ft": 0.09290304, "square foot": 0.09290304, "square feet": 0.09290304, sqft: 0.09290304, "sq yd": 0.83612736, "square yard": 0.83612736, gaj: 0.83612736, acre: 4046.8564224, hectare: 10000, ha: 10000, guntha: 101.17141056, cent: 40.468564224, "sq km": 1e6, "square kilometer": 1e6, "square kilometre": 1e6 },
+  speed: { "km/h": 1, kmph: 1, kph: 1, mph: 1.609344, "m/s": 3.6 },
+  time: { second: 1, sec: 1, minute: 60, min: 60, hour: 3600, hr: 3600, day: 86400, week: 604800 },
+};
+const UNIT_ALIASES = Object.entries(UNITS).flatMap(([kind, m]) => Object.keys(m).map(u => [u, kind]))
+  .sort((a, b) => b[0].length - a[0].length);
+function findUnit(s) {
+  s = s.trim().toLowerCase().replace(/\.$/, "").replace(/^(a|an|one)\s+/, "");
+  for (const t of ["celsius", "centigrade", "c", "°c", "fahrenheit", "f", "°f", "kelvin", "k"]) if (s === t || s === t + "s") return ["temp", t.replace("°", "").charAt(0)];
+  for (const [u, kind] of UNIT_ALIASES) { const re = new RegExp("^" + u.replace(/[/]/g, "\\/") + "(e?s)?$"); if (re.test(s)) return [kind, u]; }
+  return null;
+}
+function fmtNum(v) {
+  if (Math.abs(v) >= 1000) return (+v.toFixed(2)).toLocaleString("en-IN");
+  if (Math.abs(v) >= 1) return (+v.toFixed(4)).toString();
+  return (+v.toPrecision(4)).toString();
+}
+function convertUnits(q) {
+  const s = q.toLowerCase().replace(/,(?=\d{3})/g, "").replace(/[?]/g, "").trim();
+  let m = s.match(/^(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*([a-z°/ .]+?)\s+(?:to|in|into|=)\s+([a-z°/ .]+)$/) ||
+          s.match(/^how many\s+([a-z°/ .]+?)\s+(?:are\s+)?(?:there\s+)?in\s+(?:an?\s+|one\s+)?(-?\d+(?:\.\d+)?)?\s*([a-z°/ .]+)$/);
+  if (!m) return null;
+  let val, from, to;
+  if (s.startsWith("how many")) { to = m[1]; val = m[2] ? +m[2] : 1; from = m[3]; } else { val = +m[1]; from = m[2]; to = m[3]; }
+  const a = findUnit(from), b = findUnit(to);
+  if (!a || !b || a[0] !== b[0]) return null;
+  let out;
+  if (a[0] === "temp") {
+    const toC = { c: x => x, f: x => (x - 32) * 5 / 9, k: x => x - 273.15 }[a[1]](val);
+    out = { c: toC, f: toC * 9 / 5 + 32, k: toC + 273.15 }[b[1]];
+    const name = { c: "°C", f: "°F", k: "K" };
+    return `${fmtNum(val)} ${name[a[1]]} = ${fmtNum(out)} ${name[b[1]]}`;
+  }
+  out = val * UNITS[a[0]][a[1]] / UNITS[b[0]][b[1]];
+  return `${fmtNum(val)} ${from.trim()} = ${fmtNum(out)} ${to.trim()}`;
+}
+// Indian amounts: "50 lakh", "1.2 crore", "25k"
+function parseAmount(s) {
+  const m = String(s).toLowerCase().replace(/,/g, "").replace(/(rs\.?|₹|inr)\s*/g, "").match(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|l|crores?|cr|k|thousand|million|m)?\b/);
+  if (!m) return null;
+  const mult = { lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, l: 1e5, crore: 1e7, crores: 1e7, cr: 1e7, k: 1e3, thousand: 1e3, million: 1e6, m: 1e6 }[m[2]] || 1;
+  return +m[1] * mult;
+}
+const inr = v => "₹" + Math.round(v).toLocaleString("en-IN");
+function emiAnswer(q) {
+  const s = q.toLowerCase().replace(/,/g, "");
+  if (!/\bemi\b|\bmonthly (instal?ment|payment)\b/.test(s)) return null;
+  const P = parseAmount((s.match(/(?:rs\.?|₹|inr)?\s*\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|crores?|cr|k|thousand|million)?(?=\s*(?:loan|at|for|@|rupees|\b))/) || [""])[0]);
+  const r = (s.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)/) || [])[1];
+  const yrs = (s.match(/(\d+(?:\.\d+)?)\s*(?:years?|yrs?)\b/) || [])[1], mos = (s.match(/(\d+)\s*months?\b/) || [])[1];
+  if (!P || !r || !(yrs || mos)) return null;
+  const n = yrs ? Math.round(+yrs * 12) : +mos, i = +r / 1200;
+  const emi = i ? P * i * Math.pow(1 + i, n) / (Math.pow(1 + i, n) - 1) : P / n;
+  return `EMI for a loan of ${inr(P)} at ${r}% a year for ${yrs ? yrs + " years" : n + " months"} (${n} months):\n` +
+    `• Monthly EMI: ${inr(emi)}\n• Total paid: ${inr(emi * n)}\n• Total interest: ${inr(emi * n - P)}\n` +
+    `Formula: EMI = P·r·(1+r)ⁿ / ((1+r)ⁿ − 1), with r = yearly rate ÷ 12. Banks may add fees, so check the lender's own figure.`;
+}
+function percentAnswer(q) {
+  const s = q.toLowerCase().replace(/,/g, "").replace(/[?]/g, "");
+  let m = s.match(/(\d+(?:\.\d+)?)\s*%\s*gst\s*(?:on|for)\s*(?:rs\.?|₹)?\s*(\d+(?:\.\d+)?\s*(?:lakhs?|crores?|k)?)/);
+  if (m) { const base = parseAmount(m[2]), g = base * m[1] / 100; return `${m[1]}% GST on ${inr(base)} = ${inr(g)} tax, so the total is ${inr(base + g)} (CGST ${inr(g / 2)} + SGST ${inr(g / 2)} within a state).`; }
+  m = s.match(/(?:percent(?:age)?\s+)?(increase|decrease|change)\s+from\s+(\d+(?:\.\d+)?)\s+to\s+(\d+(?:\.\d+)?)/);
+  if (m) { const a = +m[2], b = +m[3]; if (!a) return null; const p = (b - a) / a * 100; return `From ${fmtNum(a)} to ${fmtNum(b)} is a ${p >= 0 ? "rise" : "fall"} of ${fmtNum(Math.abs(p))}% (${fmtNum(b - a)} ÷ ${fmtNum(a)} × 100).`; }
+  m = s.match(/(simple|compound) interest\b.*?(?:on|for)?\s*(?:rs\.?|₹)?\s*(\d+(?:\.\d+)?\s*(?:lakhs?|crores?|k)?)\s*(?:at|@)\s*(\d+(?:\.\d+)?)\s*%.*?(\d+(?:\.\d+)?)\s*years?/);
+  if (m) { const P = parseAmount(m[2]), r = +m[3], t = +m[4];
+    if (m[1] === "simple") { const si = P * r * t / 100; return `Simple interest on ${inr(P)} at ${r}% for ${t} years = ${inr(si)} (P × R × T ÷ 100). Total: ${inr(P + si)}.`; }
+    const A = P * Math.pow(1 + r / 100, t); return `Compound interest on ${inr(P)} at ${r}% a year for ${t} years, compounded yearly = ${inr(A - P)}. Total: ${inr(A)} (P × (1 + R/100)ᵀ).`; }
+  return null;
+}
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+function parseDate(s, now) {
+  s = s.toLowerCase().trim().replace(/(\d)(st|nd|rd|th)\b/g, "$1").replace(/,/g, "");
+  if (/^today$/.test(s)) return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (/^tomorrow$/.test(s)) return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  if (/^christmas$/.test(s)) return new Date(now.getFullYear() + (now.getMonth() === 11 && now.getDate() > 25 ? 1 : 0), 11, 25);
+  if (/^new year'?s?( day)?$/.test(s)) return new Date(now.getFullYear() + 1, 0, 1);
+  let m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/); if (m) return new Date(+m[3], +m[2] - 1, +m[1]);   // dd/mm/yyyy (India)
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = s.match(/^(\d{1,2})\s+([a-z]+)\s*(\d{4})?$/) || s.match(/^([a-z]+)\s+(\d{1,2})\s*(\d{4})?$/);
+  if (m) { let d, mon, y; if (/^\d/.test(m[1])) { d = +m[1]; mon = m[2]; } else { mon = m[1]; d = +m[2]; } y = m[3] ? +m[3] : null;
+    const mi = MONTHS.findIndex(x => x.startsWith(mon.slice(0, 3))); if (mi < 0 || !d) return null;
+    if (y == null) { y = now.getFullYear(); const t = new Date(y, mi, d); if (t < new Date(now.getFullYear(), now.getMonth(), now.getDate())) y++; }
+    return new Date(y, mi, d); }
+  return null;
+}
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const fmtDate = d => `${d.getDate()} ${MONTHS[d.getMonth()][0].toUpperCase() + MONTHS[d.getMonth()].slice(1)} ${d.getFullYear()} (${DAYS[d.getDay()]})`;
+function dateAnswer(q, now = new Date()) {
+  const s = q.toLowerCase().replace(/[?]/g, "").trim();
+  const day = 86400000, today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let m = s.match(/how many days (?:are )?(?:left )?(?:until|till|to|before)\s+(.+)$/);
+  if (m) { const d = parseDate(m[1], now); if (!d) return null; const n = Math.round((d - today) / day); return `${n} day${n === 1 ? "" : "s"} from today until ${fmtDate(d)}.`; }
+  m = s.match(/(?:how many )?days between\s+(.+?)\s+and\s+(.+)$/);
+  if (m) { const a = parseDate(m[1], now), b = parseDate(m[2], now); if (!a || !b) return null; const n = Math.abs(Math.round((b - a) / day)); return `There are ${n} days between ${fmtDate(a)} and ${fmtDate(b)}.`; }
+  m = s.match(/what day (?:of the week )?(?:is|was|will be)\s+(.+)$/);
+  if (m) { const d = parseDate(m[1], now); if (!d) return null; const verb = d < today ? "was" : d > today ? "will be" : "is"; return `${fmtDate(d).replace(/ \((\w+)\)$/, "")} ${verb} a ${DAYS[d.getDay()]}.`; }
+  m = s.match(/(?:what(?:'s| is| will be)? the )?date (?:after|in)\s+(\d+)\s+(days?|weeks?|months?)(?: from (?:today|now))?$/) || s.match(/^(\d+)\s+(days?|weeks?|months?) from (?:today|now)$/);
+  if (m) { const n = +m[1]; const d = new Date(today); if (/month/.test(m[2])) d.setMonth(d.getMonth() + n); else d.setDate(d.getDate() + n * (/week/.test(m[2]) ? 7 : 1)); return `${n} ${m[2]} from today is ${fmtDate(d)}.`; }
+  m = s.match(/how old (?:is|am|would be) (?:someone|a person|i|he|she|they)?\s*(?:if )?(?:i was |he was |she was )?born (?:on|in)\s+(.+)$/) || s.match(/^age (?:of someone )?born (?:on|in)\s+(.+)$/);
+  if (m) { const b = parseDate(m[1], now) || (/^\d{4}$/.test(m[1].trim()) ? new Date(+m[1], 0, 1) : null); if (!b || b > today) return null;
+    let y = today.getFullYear() - b.getFullYear(); if (today < new Date(today.getFullYear(), b.getMonth(), b.getDate())) y--;
+    return /^\d{4}$/.test(m[1].trim()) ? `Someone born in ${m[1].trim()} is ${y} or ${y + 1} this year, depending on their birthday.` : `Someone born on ${fmtDate(b)} is ${y} years old today.`; }
+  return null;
+}
+// tool router: returns { text, tool } or null
+function useTool(q, now) {
+  let t;
+  if ((t = emiAnswer(q))) return { text: t, tool: "EMI calculator" };
+  if ((t = percentAnswer(q))) return { text: t, tool: "Percent & interest calculator" };
+  if ((t = dateAnswer(q, now))) return { text: t, tool: "Date calculator" };
+  if ((t = convertUnits(q))) return { text: t, tool: "Unit converter" };
+  return null;
+}
+
 function mathAnswer(q) {
   let s = q.toLowerCase().trim().replace(/[?!]+$/, "").replace(/,(?=\d{3})/g, "");
   s = s.replace(/^(what\s+is|what's|whats|calculate|compute|how\s+much\s+is|solve|evaluate)\s+/, "").replace(/^the\s+/, "").replace(/\s*=\s*$/, "")
@@ -886,7 +1006,7 @@ function mathAnswer(q) {
   return `${pct ? `${pct[1]}% of ${pct[2]}` : shown} = ${out}`;
 }
 
-if (typeof module !== "undefined") module.exports = { garbled, cleanText, isDisambig, extractAnswer, support, tidyAnswer, cannedReply, splitPassages, DocIndex, isFollowUp, resolveRef, normQ, topicOf, aliasTitle, quickFact, normTitle, Tokenizer, Model, sample, answerStream, answerStreamIds, Knowledge, kTokens, fnv1a, showTitle, contextOf, encodeHistory, buildPrompt, defineTarget, formatDefinition, mathAnswer };
+if (typeof module !== "undefined") module.exports = { useTool, convertUnits, emiAnswer, percentAnswer, dateAnswer, parseAmount, garbled, cleanText, isDisambig, extractAnswer, support, tidyAnswer, cannedReply, splitPassages, DocIndex, isFollowUp, resolveRef, normQ, topicOf, aliasTitle, quickFact, normTitle, Tokenizer, Model, sample, answerStream, answerStreamIds, Knowledge, kTokens, fnv1a, showTitle, contextOf, encodeHistory, buildPrompt, defineTarget, formatDefinition, mathAnswer };
 </script>
 <script>
 /* ---------- Model worker ---------- */
@@ -936,6 +1056,9 @@ async function ask(q, hist) {
   hist = HIST && Array.isArray(hist) && isFollowUp(q) ? hist.slice(-4) : [];
   const canned = cannedReply(q);
   if (canned) return postMessage({ type: "done", text: canned, kind: "About Compass" });
+  // agents: hand exact jobs to a tool and say which one was used
+  const tool = useTool(q, new Date());
+  if (tool) return postMessage({ type: "done", text: tool.text, kind: "🛠 " + tool.tool });
   const m = mathAnswer(q);
   if (m) return postMessage({ type: "done", text: m, kind: "Calculated" });
   const rq = resolveRef(q, hist);   // question with "he/it/they" replaced by the earlier topic
@@ -1017,7 +1140,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
 };
-const SITE_VERSION = "2.4";
+const SITE_VERSION = "2.5";
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 
@@ -1164,7 +1287,7 @@ worker.onmessage = (e) => {
     $("statusText").textContent = `Loading ${pct.toFixed(0)}%`;
   } else if (d.type === "ready") {
     $("brandVer").textContent = "v" + SITE_VERSION;
-    if (d.version) $("brandVer").title = "Website v" + SITE_VERSION + " (Truth mode) · model v" + d.version;
+    if (d.version) $("brandVer").title = "Website v" + SITE_VERSION + " (Truth mode + tools) · model v" + d.version;
     if (d.params) $("aboutSize").textContent = `${d.params < 1e6 ? "under 1" : "about " + Math.round(d.params / 1e6)} million parameters (${d.layers} transformer layers)`;
     ready = true; $("dot").classList.add("on"); $("statusText").textContent = "Compass is ready";
     document.querySelector(".loader")?.remove(); input.disabled = false; input.focus(); updateSend();
