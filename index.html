@@ -540,6 +540,105 @@ function fnv1a(s) {
 }
 function showTitle(t) { return t.replace(/\s*\([^)]*\)\s*$/, ""); }
 
+// Simple Wikipedia text sometimes carries a reference glued into a sentence ("...relativity.Wald, Robert M. 1984. General Relativity. University of Chicago Press.")
+function cleanText(t) {
+  return String(t)
+    .replace(/([.!?])\s*[A-Z][A-Za-z'\-]+, [A-Z][A-Za-z.\- ]{0,40}?(\(eds?\.?\)\s*)?\d{4}[a-z]?\. [^.]{2,120}\.(\s*[^.]{0,80}(Press|Publishing|Publishers|Books|University)[^.]{0,40}\.)?/g, "$1 ")
+    .replace(/\(\s*[,;][^()]*\)|\(\s*\)/g, "").replace(/\(\s*(;\s*)+/g, "(")
+    .replace(/([a-z]{2})\.([A-Z][a-z])/g, "$1. $2")
+    .replace(/\s{2,}/g, " ").trim();
+}
+function isDisambig(t) { return /\b(could|may|can) (also )?(refer to|mean)\b/i.test(String(t).slice(0, 120)); }
+// first sentences of a source, used when the model's own words can't be backed by it
+function extractAnswer(doc, maxChars = 320) {
+  const t = cleanText(doc.text).replace(/\s*\*.*$/s, "");
+  const sents = t.match(/[^.!?]+[.!?]+(\s|$)/g) || [t];
+  let out = "";
+  for (const s of sents) { if (out && (out + s).length > maxChars) break; out += s; }
+  return out.trim();
+}
+// how much of an answer is backed by its sources: share of its content words (and all its numbers) found there
+function support(answer, context) {
+  const ctx = new Set(kTokens(context));
+  const words = kTokens(answer).filter(w => w.length > 2);
+  if (!words.length) return 1;
+  const nums = (answer.match(/\d+/g) || []).filter(n => n.length >= 2);
+  const numsOk = nums.every(n => context.includes(n));
+  const hit = words.filter(w => ctx.has(w)).length / words.length;
+  return numsOk ? hit : Math.min(hit, 0.4);
+}
+// a word in the answer that is a near-miss spelling of a source word ("Kalum" for "Kalam") means the model garbled it
+function edit1or2(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return false;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length] <= 2;
+}
+function garbled(answer, context) {
+  const ctxWords = new Set((context.toLowerCase().match(/[a-z]{4,}/g) || []));
+  const list = [...ctxWords];
+  for (const w of new Set(answer.toLowerCase().match(/[a-z]{4,}/g) || [])) {
+    if (ctxWords.has(w) || STOP.has(w)) continue;
+    if (list.some(c => c[0] === w[0] && c !== w && edit1or2(w, c) && !c.startsWith(w) && !w.startsWith(c))) return true;
+  }
+  return false;
+}
+// tidy a generated answer: drop glued-on references and a sentence cut off at the length limit
+function tidyAnswer(a) {
+  let t = cleanText(a);
+  const m = t.match(/^[\s\S]*[.!?](?=\s|$)/);
+  if (m && m[0].length > 20 && m[0].length < t.length) t = m[0];
+  t = t.trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+// fixed replies for greetings, thanks and questions about Compass itself (a small model is unreliable at these)
+const ME = "I'm Compass, a small AI built and trained from scratch by Sai Sri Manoj Kadimisetty.";
+const CANNED = [
+  [/\b(who|which (person|company)|what company)\b.*\b(made|make|created?|built|build|invented?|developed?|trained?|designed?|programmed?|wrote|coded|owns?)\b.*\b(you|compass)\b|\byour (creator|maker|developer|inventor|owner|father|founder)\b|\bwho('s| is) behind you\b/i,
+    "I was built and trained from scratch by Sai Sri Manoj Kadimisetty. I'm a 104-million-parameter language model, and I run entirely in your browser."],
+  [/\b(are you|r u) (chat ?gpt|gpt|gemini|claude|bard|copilot|openai|google)\b/i,
+    "No. " + ME + " I'm much smaller than assistants like ChatGPT or Gemini, so I look things up in Simple English Wikipedia and show my sources."],
+  [/\b(are you|r u) (a )?(human|real|person|robot|bot|alive|ai)\b/i,
+    "I'm an AI, not a person. " + ME],
+  [/^\s*(who|what) (are|r) (you|u)\b|\bwhat('?s| is) your name\b|\bintroduce yourself\b|\btell me about (yourself|you)\b/i,
+    ME + " I answer questions using Simple English Wikipedia and show where each answer came from. I also do quick facts, maths and word meanings."],
+  [/\bwhat can (you|u) do\b|\bhow can you help\b|\bwhat do you do\b|\bhelp me\s*$/i,
+    "I can answer general-knowledge questions with sources from Simple English Wikipedia, give quick facts (capitals, currencies, abbreviations), do exact maths and percentages, explain word meanings, and answer from your own files in 📁 My documents. I'm small, so I'll say when I'm not sure."],
+  [/\bhow (do|does) (you|compass) work\b|\bhow (were|are) you (made|built|trained)\b/i,
+    "I'm a decoder-only transformer with 104 million parameters, trained from scratch on English Wikipedia, then taught to answer questions. When you ask something, I look up Simple English Wikipedia, read the best passages and write an answer from them, with the sources shown."],
+  [/\bhow old are you\b|\bwhen were you (born|made|created)\b/i,
+    "I was first trained in December 2026. " + ME],
+  [/\bhow (are|r) (you|u)( doing)?( today)?\b|\bhow('?s| is) it going\b|\bwhat'?s up\b|\bhow do you do\b/i,
+    "I'm doing well, thanks for asking! What would you like to know?"],
+  [/^\s*(thanks?|thank you|thx|ty|great|awesome|nice|cool|ok(ay)?|good job|well done)\b[\s\S]{0,30}$/i,
+    "You're welcome! Ask me anything else."],
+  [/^\s*(bye|goodbye|see you|good night|gn)\b/i,
+    "Goodbye! Come back any time."],
+  [/^\s*(good (morning|afternoon|evening))\b/i,
+    "Good day to you too! What would you like to know?"],
+  [/^\s*(hi+|hello+|hey+|hola|namaste|namaskar|yo)\b[\s,!.]*(compass|there|buddy)?[\s,!.]*$/i,
+    "Hello! I'm Compass. What would you like to know?"],
+  [/\bshould i\b.*\b(invest\w*|buy|sell|loan|borrow|shares?|stocks?|crypto\w*|bitcoin|mutual funds?|gold|sip|fd|insurance)\b/i,
+    "I can't tell you what to do with your money: that depends on your situation, and I'm a small AI that can be wrong. A qualified financial advisor can help with that decision. I can explain the ideas, though. Try \"What is a loan?\", \"What is a share?\" or \"What is a mutual fund?\""],
+  [/\b(what|which) (medicine|medicines|tablet|tablets|drug|drugs|medication|pill|pills)\b.*\b(take|use|have)\b|\b(medicine|tablet|dose|dosage) (should|can|do) i\b|\bhow (much|many) (tablets?|pills?|mg)\b/i,
+    "I can't recommend medicines or doses: what's safe depends on your health, age and other medicines, and I'm a small AI that can be wrong. Please ask a doctor or pharmacist. If it's urgent, call 112 or go to the nearest hospital."],
+  [/\b(weather|temperature|rain|forecast)\b.*\b(today|now|tomorrow|this week|outside)\b|\b(today'?s|latest|current|live) (news|weather|score|price|rate|gold rate|petrol price)\b|\bwhat (time|day|date) is it\b|\bwhat('?s| is) the (time|date)( now| today)?\s*\??\s*$|\b(share|stock) price (of|today)\b/i,
+    "I can't check live information like today's weather, news, prices or the time: I only know what I learned in training plus my Wikipedia lookup, which doesn't change day to day. A weather, news or finance app will have the latest."],
+  [/\bcan i trust\b|\b(are|is) (you|compass) (always )?(right|accurate|correct|reliable|true)\b|\bdo you (ever )?(lie|make (things|stuff) up)\b/i,
+    "Not always. I'm a small experimental model, so I show my sources: please check them for anything important. When I can't find something, I'll say I'm not sure instead of guessing."],
+  [/\bwhy are you called compass\b|\bwhy (the name )?compass\b/i,
+    "A compass doesn't walk the path for you, it points you in the right direction. That's what I try to do: point you to the right answer and show where it came from."],
+];
+function cannedReply(q) {
+  const s = String(q).replace(/’/g, "'");
+  // "hi compass, how are you" — answer the question part
+  const rest = s.replace(/^\s*(hi+|hello+|hey+|namaste)\b[\s,!.]*(compass)?[\s,!.]*/i, "");
+  for (const [re, reply] of CANNED) if (re.test(rest || s)) return reply;
+  for (const [re, reply] of CANNED) if (re.test(s)) return reply;
+  return null;
+}
 class Knowledge {
   constructor(base, fetchJson) { this.base = base; this.fetchJson = fetchJson; this.cache = new Map(); this.meta = null; }
   async get(path) {
@@ -574,16 +673,27 @@ class Knowledge {
       const file = Math.floor(d / this.meta.docs_per_file);
       const arr = await this.get(`docs/${String(file).padStart(3, "0")}.json.gz`);
       const [title, text] = arr[d % this.meta.docs_per_file];
-      return { id: d, title, text, score: s };
+      return { id: d, title, text: cleanText(text), score: s, disambig: isDisambig(text) };
     }));
+    // a "could refer to" page is a list of meanings, not an answer
+    docs.forEach(x => { if (x.disambig) x.score -= 200; });
     // "Who was ...?" is about a person: prefer passages that read like a biography (birth years), not a station or film named after them
     if (who) {
-      const person = /\((born|c\.|\d{3,4})|\bwas born\b|\b(was|is) an? [a-z -]*(actor|actress|singer|writer|poet|politician|player|scientist|leader|king|queen|emperor|president|monk|saint|philosopher|engineer|ruler)\b/i;
-      const place = /\b(station|terminus|airport|stadium|film|movie|album|song|university|college|road|bridge|district|ship)\b/i;
-      docs.forEach(x => { if (person.test(x.text.slice(0, 200))) x.score += 30; if (place.test(x.text.slice(0, 120))) x.score -= 30; });
-      docs = docs.sort((a, b) => b.score - a.score || a.id - b.id).slice(0, k);
+      const person = /\((born|c\.|\d{3,4}|\d{1,2} [A-Z][a-z]+ \d{3,4}|[A-Z][a-z]+ \d{1,2},? \d{3,4})|\bwas born\b|\bfounder of\b|\bwas born\b|\b(was|is) an? [a-z -]*(actor|actress|singer|writer|poet|politician|player|scientist|leader|king|queen|emperor|president|monk|saint|philosopher|engineer|ruler)\b/i;
+      const place = /\b(station|terminus|airport|stadium|film|movie|album|song|university|college|road|bridge|district|ship|island|square|party|award|prize|street|building|temple|park|school)\b/i;
+      const qw = new Set(normTitle(question).split(" "));
+      const HONOR = new Set(["chhatrapati", "mahatma", "swami", "sir", "dr", "shri", "sri", "saint", "st", "lord", "maharaj", "king", "queen", "president", "prime", "minister", "the", "of"]);
+      docs.forEach(x => {
+        if (person.test(x.text.slice(0, 200))) x.score += 30;
+        if (place.test(x.text.slice(0, 120))) x.score -= 30;
+        // the article named exactly after the person beats one named after something of theirs ("... Terminus")
+        const tw = normTitle(showTitle(x.title)).split(" ");
+        const extra = tw.filter(w => w.length > 1 && !qw.has(w) && !HONOR.has(w)).length;
+        x.score -= 25 * extra;
+        if (tw.filter(w => w.length > 1).every(w => qw.has(w) || HONOR.has(w))) x.score += 40;
+      });
     }
-    return docs;
+    return docs.sort((a, b) => b.score - a.score || a.id - b.id).slice(0, k);
   }
   async define(word) {
     await this.init();
@@ -776,7 +886,7 @@ function mathAnswer(q) {
   return `${pct ? `${pct[1]}% of ${pct[2]}` : shown} = ${out}`;
 }
 
-if (typeof module !== "undefined") module.exports = { splitPassages, DocIndex, isFollowUp, resolveRef, normQ, topicOf, aliasTitle, quickFact, normTitle, Tokenizer, Model, sample, answerStream, answerStreamIds, Knowledge, kTokens, fnv1a, showTitle, contextOf, encodeHistory, buildPrompt, defineTarget, formatDefinition, mathAnswer };
+if (typeof module !== "undefined") module.exports = { garbled, cleanText, isDisambig, extractAnswer, support, tidyAnswer, cannedReply, splitPassages, DocIndex, isFollowUp, resolveRef, normQ, topicOf, aliasTitle, quickFact, normTitle, Tokenizer, Model, sample, answerStream, answerStreamIds, Knowledge, kTokens, fnv1a, showTitle, contextOf, encodeHistory, buildPrompt, defineTarget, formatDefinition, mathAnswer };
 </script>
 <script>
 /* ---------- Model worker ---------- */
@@ -821,8 +931,11 @@ async function load() {
 const SMALLTALK = /^(hi|hello|hey|thanks|thank you|good (morning|evening|night)|who are you|what('?s| is) your name|who (made|created|built|trained) you|are you |what can you do|how do you work|can i trust|why are you called)/i;
 const wiki = t => "https://simple.wikipedia.org/wiki/" + encodeURIComponent(t.replace(/ /g, "_"));
 const tick = () => new Promise(r => setTimeout(r, 0));
+const NOT_SURE = "I'm not sure about that. I couldn't find it in my sources, and I'd rather not guess. Try asking in a different way, for example: What is ... or Who was ...";
 async function ask(q, hist) {
   hist = HIST && Array.isArray(hist) && isFollowUp(q) ? hist.slice(-4) : [];
+  const canned = cannedReply(q);
+  if (canned) return postMessage({ type: "done", text: canned, kind: "About Compass" });
   const m = mathAnswer(q);
   if (m) return postMessage({ type: "done", text: m, kind: "Calculated" });
   const rq = resolveRef(q, hist);   // question with "he/it/they" replaced by the earlier topic
@@ -842,18 +955,47 @@ async function ask(q, hist) {
   }
   // a follow-up like "tell me more" searches with the previous question too
   const look = rq !== q ? rq : hist.length ? q + " " + hist[hist.length - 1][0] : q;
-  if (!mine.length && K && !SMALLTALK.test(q.trim())) docs = (await K.retrieve(look, 2, aliasTitle(rq, FACTS)).catch(() => [])).filter(d => d.score >= 25);
+  if (!mine.length && K && !SMALLTALK.test(q.trim())) docs = (await K.retrieve(look, 3, aliasTitle(rq, FACTS)).catch(() => []));
+  // "What is a doctor?" lands on a "could refer to" list: a dictionary meaning is the honest answer
+  const topic = topicOf(rq);
+  if (topic && docs.some(d => d.disambig && normTitle(showTitle(d.title)) === topic) && K) {
+    const senses = await K.define(topic).catch(() => null);
+    if (senses) return postMessage({ type: "done", text: formatDefinition(topic, senses), kind: "Dictionary", sources: [{ label: "WordNet", url: "https://wordnet.princeton.edu/" }] });
+  }
+  docs = docs.filter(d => !d.disambig && d.score >= 25).slice(0, 2);
+  // "Who was X?" is about one person: a second article (a station or film named after them) only confuses the model
+  if (/^\\s*who (is|was|were|are)\\b/i.test(rq) && docs.length > 1) docs = docs.slice(0, 1);
+  // truth mode: without a source, Compass says so instead of making something up
+  if (!mine.length && !docs.length) return postMessage({ type: "done", text: SMALLTALK.test(q.trim()) ? "Hello! I'm Compass. What would you like to know?" : NOT_SURE, kind: SMALLTALK.test(q.trim()) ? "About Compass" : "Not sure" });
+  if (!mine.length) {
+    // relevance check: the sources must actually mention what was asked about (names especially)
+    const ctxAll = docs.map(d => d.title + " " + d.text).join(" ");
+    const have = new Set(kTokens(ctxAll));
+    const want = [...new Set(kTokens(rq))].filter(w => w.length > 2);
+    const names = (rq.match(/(?<=\\S\\s+)[A-Z][a-zA-Z]{2,}/g) || []).map(w => normWord(w.toLowerCase())).filter(w => !STOP.has(w));
+    const cover = want.length ? want.filter(w => have.has(w)).length / want.length : 1;
+    if (names.some(w => !have.has(w)) || cover < 0.5) return postMessage({ type: "done", text: NOT_SURE, kind: "Not sure", sources: docs.map(d => ({ label: showTitle(d.title), url: wiki(d.title) })) });
+  }
   const ctx = mine.length ? mine.map(d => d.doc.replace(/\\.[a-z0-9]+$/i, "") + ": " + d.text.replace(/\\n/g, " ")).join("\\n") : contextOf(docs);
   const ids = buildPrompt(tok, model, q, ctx, 160, hist);
   let last = "", t0 = performance.now(), n = 0;
-  for (const s of answerStreamIds(model, tok, ids, { maxNewTokens: 160, temperature: 0.5 })) {
+  for (const s of answerStreamIds(model, tok, ids, { maxNewTokens: 160, temperature: 0.25 })) {
     last = s.text;
     if (++n % 2 === 0) await tick();
     if (stopFlag) break;
     if (performance.now() - t0 > 40) { postMessage({ type: "partial", text: last }); t0 = performance.now(); }
   }
   const sources = mine.length ? mine.map(d => ({ label: "📄 " + d.doc, quote: d.text })) : docs.map(d => ({ label: showTitle(d.title), url: wiki(d.title) }));
-  postMessage({ type: "done", text: last, stopped: stopFlag, sources, kind: mine.length ? "My documents" : undefined });
+  let text = tidyAnswer(last), kind = mine.length ? "My documents" : undefined;
+  // truth check: keep the model's answer only if its words are backed by the sources; otherwise quote the source itself
+  if (!stopFlag) {
+    const backed = text.length > 15 && support(text, ctx) >= 0.7 && !garbled(text, ctx) && !/\\b(i don'?t know|not sure|couldn'?t find)\\b/i.test(text);
+    if (!backed) {
+      const src = mine.length ? { text: mine[0].text } : docs[0];
+      text = extractAnswer(src); kind = mine.length ? "My documents" : "From the source";
+    }
+  }
+  postMessage({ type: "done", text, stopped: stopFlag, sources, kind });
 }
 onmessage = async (e) => {
   if (e.data.type === "stop") { stopFlag = true; return; }
