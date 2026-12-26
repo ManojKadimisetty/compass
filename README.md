@@ -1,5 +1,7 @@
 # 🧭 Compass v2.5 — an AI built and trained from scratch
 
+📄 **Project report:** [Compass: an AI language model trained from scratch](https://claude.ai/artifact/EVLyV28cvsCJWpj2xQz8f6)
+
 **Live:** https://manojkadimisetty.github.io/compass/
 
 Compass is a 104M-parameter language model written and trained from scratch (PyTorch, Kaggle 2× T4 GPUs) by Sai Sri Manoj Kadimisetty, running fully in your browser.
