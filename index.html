@@ -1017,6 +1017,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
 };
+const SITE_VERSION = "2.4";
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 
@@ -1162,7 +1163,8 @@ worker.onmessage = (e) => {
     if ($("loadText")) $("loadText").textContent = `Downloading Compass… ${(d.done / 1048576).toFixed(1)} of ${(d.total / 1048576).toFixed(0)} MB (only the first time)`;
     $("statusText").textContent = `Loading ${pct.toFixed(0)}%`;
   } else if (d.type === "ready") {
-    if (d.version) $("brandVer").textContent = "v" + d.version;
+    $("brandVer").textContent = "v" + SITE_VERSION;
+    if (d.version) $("brandVer").title = "Website v" + SITE_VERSION + " (Truth mode) · model v" + d.version;
     if (d.params) $("aboutSize").textContent = `${d.params < 1e6 ? "under 1" : "about " + Math.round(d.params / 1e6)} million parameters (${d.layers} transformer layers)`;
     ready = true; $("dot").classList.add("on"); $("statusText").textContent = "Compass is ready";
     document.querySelector(".loader")?.remove(); input.disabled = false; input.focus(); updateSend();
