@@ -1,10 +1,14 @@
-# 🧭 Compass v2.2 — an AI built and trained from scratch
+# 🧭 Compass v2.3 — an AI built and trained from scratch
 
 **Live:** https://manojkadimisetty.github.io/compass/
 
 Compass is a 104M-parameter language model written and trained from scratch (PyTorch, Kaggle 2× T4 GPUs) by Sai Sri Manoj Kadimisetty, running fully in your browser.
 
-**What's new in v2.2**
+**What's new in v2.3**
+- Read about 1.4 billion more words of English Wikipedia before answer training
+- Trained to pick the right article when two are close, and to say "I'm not sure" when nothing matches
+
+**In v2.2**
 - Answers with sources: looks up Simple English Wikipedia and shows where the answer came from
 - Remembers the conversation for follow-ups ("Where was he born?")
 - 🎤 Voice input, 🔊 read-aloud and voice commands ("new chat", "stop", "dark mode")
@@ -12,7 +16,7 @@ Compass is a 104M-parameter language model written and trained from scratch (PyT
 - 📁 My documents: answer from your own files, kept on your device
 - Safety: emergency messages, and health, legal and money notes
 
-**Test:** 189/200 on a 200-question test of the whole website (the tools answer 112; checked by hand, about 6 in 10 of the model's own answers are good).
+**Test:** 190/200 on a 200-question test of the whole website (v2.2: 189). The model's own answers: 78/88 by keyword check; checked by hand, about 6 in 10 are genuinely good.
 
 Data: Wikipedia text (CC BY-SA), SQuAD 2.0, OpenAssistant oasst1, Dolly 15k, Princeton WordNet, country facts from mledoze/countries (ODbL).
 
