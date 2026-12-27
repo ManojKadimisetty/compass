@@ -1022,15 +1022,15 @@ async function fetchJson(url) {
   return JSON.parse(new TextDecoder().decode(b));
 }
 async function load() {
-  const man = await (await fetch(BASE + "model.json")).json();
-  tok = new Tokenizer(await (await fetch(BASE + "tokenizer.json")).json());
+  const man = await (await fetch(BASE + "model.json", { cache: "no-cache" })).json();
+  tok = new Tokenizer(await (await fetch(BASE + "tokenizer.json", { cache: "no-cache" })).json());
   let done = 0, total = 0; const parts = [];
   for (const e of man.tensors) {
     const n = e.shape.reduce((a, b) => a * b, 1);
     total = Math.max(total, e.dtype === "int8" ? e.scale_offset + 4 * e.shape[0] : e.offset + 4 * n);
   }
   for (const s of man.shards) {
-    const reader = (await fetch(BASE + s)).body.getReader();
+    const reader = (await fetch(BASE + s, { cache: "no-cache" })).body.getReader();
     for (;;) {
       const { done: end, value } = await reader.read();
       if (end) break;
