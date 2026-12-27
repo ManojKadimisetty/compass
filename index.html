@@ -1051,6 +1051,7 @@ async function load() {
 const SMALLTALK = /^(hi|hello|hey|thanks|thank you|good (morning|evening|night)|who are you|what('?s| is) your name|who (made|created|built|trained) you|are you |what can you do|how do you work|can i trust|why are you called)/i;
 const wiki = t => "https://simple.wikipedia.org/wiki/" + encodeURIComponent(t.replace(/ /g, "_"));
 const tick = () => new Promise(r => setTimeout(r, 0));
+const SOURCE_FIRST = /^\\s*(what (is|are|was|were)|who (is|was|were|are)|tell me about|explain|what do you know about|define|meaning of)\\b/i;
 const NOT_SURE = "I'm not sure about that. I couldn't find it in my sources, and I'd rather not guess. Try asking in a different way, for example: What is ... or Who was ...";
 async function ask(q, hist) {
   hist = HIST && Array.isArray(hist) && isFollowUp(q) ? hist.slice(-4) : [];
@@ -1099,6 +1100,14 @@ async function ask(q, hist) {
     const cover = want.length ? want.filter(w => have.has(w)).length / want.length : 1;
     if (names.some(w => !have.has(w)) || cover < 0.5) return postMessage({ type: "done", text: NOT_SURE, kind: "Not sure", sources: docs.map(d => ({ label: showTitle(d.title), url: wiki(d.title) })) });
   }
+  // source first: for "What is X / Who was X" with the article about X itself, its opening lines are the answer.
+  // Quick and correct, so the model is only used for questions that need reasoning (why, how, compare).
+  if (!mine.length && rq === q && SOURCE_FIRST.test(rq) && !/\\b(why|how|difference|compare|versus|vs)\\b/i.test(rq)) {
+    const asked = new Set(kTokens(rq));
+    const titleWords = kTokens(showTitle(docs[0].title).replace(/\\(.*?\\)/g, ""));
+    const lead = titleWords.length && titleWords.every(w => asked.has(w)) ? extractAnswer(docs[0]) : "";
+    if (lead.length >= 80) return postMessage({ type: "done", text: lead, kind: "From the source", sources: docs.slice(0, 1).map(d => ({ label: showTitle(d.title), url: wiki(d.title) })) });
+  }
   const ctx = mine.length ? mine.map(d => d.doc.replace(/\\.[a-z0-9]+$/i, "") + ": " + d.text.replace(/\\n/g, " ")).join("\\n") : contextOf(docs);
   const ids = buildPrompt(tok, model, q, ctx, 160, hist);
   let last = "", t0 = performance.now(), n = 0;
@@ -1140,7 +1149,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
 };
-const SITE_VERSION = "3.1";
+const SITE_VERSION = "3.1.1";
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 
@@ -1287,7 +1296,7 @@ worker.onmessage = (e) => {
     $("statusText").textContent = `Loading ${pct.toFixed(0)}%`;
   } else if (d.type === "ready") {
     $("brandVer").textContent = "v" + SITE_VERSION;
-    if (d.version) $("brandVer").title = "Website v" + SITE_VERSION + " (Truth mode + tools) · model v" + d.version;
+    if (d.version) $("brandVer").title = "Website v" + SITE_VERSION + " (source first + Truth mode + tools) · model v" + d.version;
     if (d.params) $("aboutSize").textContent = `${d.params < 1e6 ? "under 1" : "about " + Math.round(d.params / 1e6)} million parameters (${d.layers} transformer layers)`;
     ready = true; $("dot").classList.add("on"); $("statusText").textContent = "Compass is ready";
     document.querySelector(".loader")?.remove(); input.disabled = false; input.focus(); updateSend();

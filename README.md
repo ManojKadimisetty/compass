@@ -6,7 +6,12 @@
 
 Compass is a 104M-parameter language model written and trained from scratch (PyTorch, Kaggle 2× T4 GPUs) by Sai Sri Manoj Kadimisetty, running fully in your browser.
 
-**What's new in v3.1: a model that read more**
+**What's new in website v3.1.1: source first**
+- "What is X / Who was X" questions now answer straight from the matching Wikipedia article's opening lines: correct and nearly instant (under 1 second instead of 20–50)
+- The model is used for questions that need reasoning (why, how, compare); Truth mode still checks those
+- More hand-checked quick facts (e.g. diabetes, real estate)
+
+**In v3.1: a model that read more**
 - New model built on a longer reading run ("v3 base", validation loss 2.931 vs 2.962), then answer-trained
 - 200-question test through the full website: 194/200 (v2.3: 190/200); the model's own answers 82/88 (v2.3: 78/88)
 
