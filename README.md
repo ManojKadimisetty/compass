@@ -1,4 +1,4 @@
-# 🧭 Compass v2.5 — an AI built and trained from scratch
+# 🧭 Compass v3.1 — an AI built and trained from scratch
 
 📄 **Project report:** [Compass: an AI language model trained from scratch](https://claude.ai/artifact/EVLyV28cvsCJWpj2xQz8f6)
 
@@ -6,7 +6,11 @@
 
 Compass is a 104M-parameter language model written and trained from scratch (PyTorch, Kaggle 2× T4 GPUs) by Sai Sri Manoj Kadimisetty, running fully in your browser.
 
-**What's new in v2.5: tools (agents)**
+**What's new in v3.1: a model that read more**
+- New model built on a longer reading run ("v3 base", validation loss 2.931 vs 2.962), then answer-trained
+- 200-question test through the full website: 194/200 (v2.3: 190/200); the model's own answers 82/88 (v2.3: 78/88)
+
+**In v2.5: tools (agents)**
 - Compass hands exact jobs to a tool and labels the answer with the tool it used: unit converter (incl. sq ft, sq yd/gaj, acres, guntha), EMI calculator, GST and percent change, simple and compound interest, and dates (days until, day of the week, age)
 
 **In v2.4: Truth mode**
