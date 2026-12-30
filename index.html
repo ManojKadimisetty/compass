@@ -1006,7 +1006,249 @@ function mathAnswer(q) {
   return `${pct ? `${pct[1]}% of ${pct[2]}` : shown} = ${out}`;
 }
 
-if (typeof module !== "undefined") module.exports = { useTool, convertUnits, emiAnswer, percentAnswer, dateAnswer, parseAmount, garbled, cleanText, isDisambig, extractAnswer, support, tidyAnswer, cannedReply, splitPassages, DocIndex, isFollowUp, resolveRef, normQ, topicOf, aliasTitle, quickFact, normTitle, Tokenizer, Model, sample, answerStream, answerStreamIds, Knowledge, kTokens, fnv1a, showTitle, contextOf, encodeHistory, buildPrompt, defineTarget, formatDefinition, mathAnswer };
+/* ---------- Everyday tools: word problems, writing, rewriting (website v3.2) ----------
+   Exact jobs a small model gets wrong: each one is worked out by code and labelled with the tool that did it. */
+const money = v => "₹" + fmtNum(Math.round(v * 100) / 100);
+const n2 = v => fmtNum(Math.round(v * 100) / 100);
+function nums(s) { return (s.match(/\d+(?:\.\d+)?/g) || []).map(Number); }
+const WORDNUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20 };
+function wpClean(q) {
+  return q.toLowerCase().replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b(?=\s+(?:friends|people|persons|members|kids|children|students|partners|of us|kg|litres?|hours?|days?|weeks?|months?|years?|pens?|items?))/g, w => WORDNUM[w]).replace(/\b(a|one) dozen\b/g, "12").replace(/(\d+) dozens?\b/g, (x, k) => String(12 * k)).replace(/(\d),(?=\d)/g, "$1").replace(/\brs\.?\s*(?=\d)|\binr\s*(?=\d)/g, "₹").replace(/[?!]+\s*$/, "").replace(/\s+/g, " ").trim();
+}
+const AMT = "₹?\\s*(\\d+(?:\\.\\d+)?)\\s*(lakhs?|lacs?|crores?|k|thousand)?";
+function amt(num, unit) { return parseAmount(num + (unit ? " " + unit : "")); }
+function clock(h, m, ap) { h = +h % 12 + (ap === "pm" ? 12 : 0); return h * 60 + +m; }
+function showClock(t) { t = ((t % 1440) + 1440) % 1440; const h = Math.floor(t / 60), m = t % 60; return `${(h + 11) % 12 + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; }
+
+function wordProblem(q) {
+  const s = wpClean(q);
+  if (!/\d/.test(s)) return null;
+  let m;
+  // starts at 9:20 am and lasts / takes / runs for 3 hours 50 minutes
+  if ((m = s.match(/(\d{1,2})[:.](\d{2})\s*(am|pm)\b.*?(?:lasts?|takes?|runs?(?: for)?|for|duration of|journey takes)\s*(?:for\s*)?(?:(\d+)\s*(?:hours?|hrs?|h))?\s*(?:and\s*)?(?:(\d+)\s*(?:minutes?|mins?))?/)) && (m[4] || m[5])) {
+    const st = clock(m[1], m[2], m[3]), d = (+m[4] || 0) * 60 + (+m[5] || 0);
+    return `Add the time: ${showClock(st)} + ${m[4] ? m[4] + " h " : ""}${m[5] ? m[5] + " min" : ""} = ${showClock(st + d)}. It ends at ${showClock(st + d)}.`.replace(" h =", " h =");
+  }
+  // share ₹90000 in the ratio 2:3
+  if ((m = s.match(new RegExp(AMT + "[^\\d]*?ratio (?:of )?(\\d+)\\s*:\\s*(\\d+)(?:\\s*:\\s*(\\d+))?"))) || (m = s.match(new RegExp("ratio (?:of )?(\\d+)\\s*:\\s*(\\d+)(?:\\s*:\\s*(\\d+))?.*?" + AMT)))) {
+    let T, parts;
+    if (s.indexOf("ratio") > s.search(/\d/)) { T = amt(m[1], m[2]); parts = [m[3], m[4], m[5]].filter(Boolean).map(Number); }
+    else { parts = [m[1], m[2], m[3]].filter(Boolean).map(Number); T = amt(m[4], m[5]); }
+    const tot = parts.reduce((a, b) => a + b, 0), one = T / tot;
+    return `Total parts: ${parts.join(" + ")} = ${tot}. One part: ${money(T)} ÷ ${tot} = ${money(one)}. ` + parts.map((p, i) => `Share ${i + 1}: ${p} × ${money(one)} = ${money(p * one)}`).join("; ") + ".";
+  }
+  // bought for X and sold for Y -> profit / loss
+  if ((m = s.match(new RegExp("(?:buy|buys|bought|purchased?|cost price(?: is)?)\\D*?" + AMT + ".*?(?:sell|sells|sold|selling price(?: is)?)\\D*?" + AMT)))) {
+    const cp = amt(m[1], m[2]), sp = amt(m[3], m[4]), d = sp - cp;
+    if (!cp) return null;
+    return d >= 0 ? `Profit = selling price − cost price = ${money(sp)} − ${money(cp)} = ${money(d)}. As a percentage: ${n2(d)} ÷ ${n2(cp)} × 100 = ${n2(d / cp * 100)}%.`
+                  : `Loss = cost price − selling price = ${money(cp)} − ${money(sp)} = ${money(-d)}. As a percentage: ${n2(-d)} ÷ ${n2(cp)} × 100 = ${n2(-d / cp * 100)}%.`;
+  }
+  // from X to Y -> percentage change
+  if (/percent|%|increase|decrease|change|rise|fall|grow/.test(s) && (m = s.match(new RegExp("from " + AMT + " to " + AMT)))) {
+    const a = amt(m[1], m[2]), b = amt(m[3], m[4]); if (!a) return null; const p = (b - a) / a * 100;
+    return `Change: ${n2(b)} − ${n2(a)} = ${n2(b - a)}. Percentage change: ${n2(b - a)} ÷ ${n2(a)} × 100 = ${n2(p)}%. That is a ${n2(Math.abs(p))}% ${p >= 0 ? "increase" : "decrease"}.`;
+  }
+  // X% discount / X% off on price
+  if ((m = s.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)\s*(?:discount|off)/)) || (m = s.match(/discount of (\d+(?:\.\d+)?)\s*(?:%|percent)/))) {
+    const d = +m[1], rest = s.replace(m[0], " "), pm = rest.match(new RegExp(AMT));
+    if (pm) { const p = amt(pm[1], pm[2]), off = p * d / 100;
+      return `Discount: ${d}% of ${money(p)} = ${money(off)}. Final price: ${money(p)} − ${money(off)} = ${money(p - off)}.`; }
+  }
+  // earn X a month and save P% -> per year
+  if ((m = s.match(new RegExp("(?:earn|salary|income)\\D*?" + AMT + "\\s*(?:a|per|every) month.*?sav\\w*\\s*(\\d+(?:\\.\\d+)?)\\s*(?:%|percent)"))) && /year|annual/.test(s)) {
+    const inc = amt(m[1], m[2]), p = +m[3], mo = inc * p / 100;
+    return `Saving per month: ${p}% of ${money(inc)} = ${money(mo)}. In a year: ${money(mo)} × 12 = ${money(mo * 12)}.`;
+  }
+  // salary X, rent Y and food Z: how much is left
+  if (/\b(left|remaining|remain|balance|leftover|save after)\b/.test(s) && /\b(salary|income|earn|have|had|budget|got|pocket money)\b/.test(s)) {
+    const xs = [...s.matchAll(new RegExp(AMT, "g"))].map(x => amt(x[1], x[2])).filter(v => v > 0);
+    if (xs.length >= 2 && xs.length <= 10) { const left = xs[0] - xs.slice(1).reduce((a, b) => a + b, 0);
+      return `Subtract the spending from the total: ${money(xs[0])} − ${xs.slice(1).map(money).join(" − ")} = ${money(left)}. ${left >= 0 ? `${money(left)} is left.` : `That is ${money(-left)} more than you have.`}`; }
+  }
+  if ((m = s.match(new RegExp("(?:divide|distribute|split|share)\\s+" + AMT + "\\s*(?:equally\\s*)?(?:among|between|by|with)\\s*(\\d+)")))) {
+    const T = amt(m[1], m[2]), N = +m[3]; if (N) return `Divide the total by the number of people: ${money(T)} ÷ ${N} = ${money(T / N)}. Each gets ${money(T / N)}.`;
+  }
+  // split / shared equally between N
+  if ((m = s.match(new RegExp(AMT + ".*?(?:split|shared?|divided)\\s*(?:equally\\s*)?(?:between|among|by|with)\\s*(\\d+)"))) || (m = s.match(new RegExp("(\\d+)\\s*(?:friends|people|persons|members|of us|colleagues|roommates)\\s*(?:split|share|divide)\\D*?" + AMT)))) {
+    let T, N;
+    if (/^\d+\s*(?:friends|people|persons|members|of us|colleagues|roommates)/.test(m[0])) { N = +m[1]; T = amt(m[2], m[3]); }
+    else { T = amt(m[1], m[2]); N = +m[3]; }
+    if (!N) return null;
+    return `Divide the total by the number of people: ${money(T)} ÷ ${N} = ${money(T / N)}. Each person pays ${money(T / N)}.`;
+  }
+  // speed, distance and time
+  if ((m = s.match(/(\d+(?:\.\d+)?)\s*(?:km|kilometres?|kilometers?)\s*in\s*(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/))) {
+    const d = +m[1], t = +m[2]; return `Speed = distance ÷ time = ${n2(d)} ÷ ${n2(t)} = ${n2(d / t)} km/h.`;
+  }
+  if ((m = s.match(/(\d+(?:\.\d+)?)\s*(?:km\/h|kmph|km per hour)\s*for\s*(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)/))) {
+    const v = +m[1], t = +m[2]; return `Distance = speed × time = ${n2(v)} × ${n2(t)} = ${n2(v * t)} km.`;
+  }
+  if ((m = s.match(/(\d+(?:\.\d+)?)\s*(?:km|kilometres?)\s*at\s*(\d+(?:\.\d+)?)\s*(?:km\/h|kmph|km per hour)/))) {
+    const d = +m[1], v = +m[2], t = d / v, h = Math.floor(t), mn = Math.round((t - h) * 60);
+    return `Time = distance ÷ speed = ${n2(d)} ÷ ${n2(v)} = ${n2(t)} hours${mn ? ` (${h} h ${mn} min)` : ""}.`;
+  }
+  // average of a list
+  if (/\baverage\b|\bmean\b/.test(s)) {
+    const xs = nums(s.replace(/\b(in|of)\s+\d+\s+(tests?|exams?|subjects?|matches|games|days)\b/g, ""));
+    if (xs.length >= 2 && xs.length <= 30) { const sum = xs.reduce((a, b) => a + b, 0);
+      return `Add them: ${xs.join(" + ")} = ${n2(sum)}. Divide by how many there are (${xs.length}): ${n2(sum)} ÷ ${xs.length} = ${n2(sum / xs.length)}. The average is ${n2(sum / xs.length)}.`; }
+  }
+  // if 4 pens cost ₹60, what do 9 pens cost  (unitary method)
+  if ((m = s.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|litres?|liters?|metres?|meters?|dozens?|[a-z]+)?\\s*(?:of\\s+[a-z ]+?\\s*)?(?:costs?|is|are|for)\\s*₹\\s*(\\d+(?:\\.\\d+)?)\\s*(lakhs?|lacs?|crores?|k|thousand)?.*?(?:what|how much)\\D*?(\\d+(?:\\.\\d+)?)")))) {
+    const a = +m[1], c = amt(m[3], m[4]), b = +m[5];
+    if (a && b && a !== c) { const unit = c / a;
+      return `Price of one: ${money(c)} ÷ ${n2(a)} = ${money(unit)}. Price of ${n2(b)}: ${n2(b)} × ${money(unit)} = ${money(unit * b)}.`; }
+  }
+  // N items at ₹P each (+ paying with ₹M -> change)
+  if ((m = s.match(new RegExp("(\\d+)\\s+([a-z][a-z ]{1,30}?)\\s+(?:at|for|@|costing)\\s+" + AMT + "\\s*(?:each|per|a piece|apiece|every)")))) {
+    const c = +m[1], p = amt(m[3], m[4]), t = c * p;
+    const pay = s.match(new RegExp("(?:pays?|paid|gives?|gave|hands? over)\\s*(?:with\\s*)?(?:a\\s*)?" + AMT));
+    if (pay) { const g = amt(pay[1], pay[2]); return `Total cost: ${c} × ${money(p)} = ${money(t)}. Change: ${money(g)} − ${money(t)} = ${money(g - t)}.`; }
+    return `Multiply the price by the number: ${c} × ${money(p)} = ${money(t)}. The total cost is ${money(t)}.`;
+  }
+  if ((m = s.match(new RegExp("(?:one|each|1)\\s+[a-z ]*?costs?\\s+" + AMT + ".*?(\\d+)\\s+[a-z]")))) {
+    const p = amt(m[1], m[2]), c = +m[3]; return `Multiply the price by the number: ${c} × ${money(p)} = ${money(c * p)}.`;
+  }
+  // ₹850 per student, how much for 32 students
+  if ((m = s.match(new RegExp(AMT + "\\s*(?:per|each|a|for each|for one)\\s+([a-z]+).*?(?:for|of)\\s*(\\d+)\\s*(?:\\2|[a-z]+)")))) {
+    const p = amt(m[1], m[2]), c = +m[4]; return `Multiply the price by the number: ${c} × ${money(p)} = ${money(c * p)}.`;
+  }
+  // N a day -> in a week / month / year
+  if ((m = s.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*[a-z ]*?(?:a|per|every|each) (day|week|month).*?(?:in|per|a|for) (?:a |one )?(week|month|year)")))) {
+    const x = +m[1], per = { "day-week": 7, "day-month": 30, "day-year": 365, "week-year": 52, "month-year": 12, "week-month": 4 }[m[2] + "-" + m[3]];
+    if (per) return `${n2(x)} × ${per} (${m[2]}s in a ${m[3]}${m[2] === "day" && m[3] === "month" ? ", taking 30 days" : ""}) = ${n2(x * per)}.`;
+  }
+  return null;
+}
+
+/* ---- writing: emails, messages, notes, built from the request itself ---- */
+const RECIP = { "my manager": "Manager", "my boss": "Manager", "my team lead": "Team Lead", "my team": "Team", "hr": "HR Team", "the hr team": "HR Team", "my landlord": "Sir/Madam",
+  "my teacher": "Teacher", "my professor": "Professor", "a customer": "Customer", "my client": "Client", "a client": "Client", "a supplier": "Sir/Madam", "my neighbour": "Neighbour", "my neighbor": "Neighbour",
+  "my colleague": "[Name]", "a friend": "[Name]", "my friend": "[Name]", "my cousins": "everyone", "my friends": "everyone", "my family": "everyone", "an interviewer": "[Name]", "the interviewer": "[Name]", "my team lead": "Team Lead" };
+function youify(t) {
+  return t.replace(/\b(their|his|her)\b/g, "your").replace(/\b(them|him)\b/g, "you").replace(/\bthey are\b/g, "you are").replace(/\bthey\b/g, "you")
+          .replace(/\bme\b/g, "me").replace(/\bmy\b/g, "my").trim();
+}
+function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+function dot(t) { return /[.!?]$/.test(t) ? t : t + "."; }
+function writeTask(q) {
+  const s = q.trim().replace(/[.?!]+$/, "").replace(/\s+/g, " ");
+  const m = s.match(/^(?:please\s+)?(?:can you\s+|could you\s+|help me\s+)?(?:write|draft|compose|prepare|create|send)\s+(?:me\s+)?(?:an?\s+|the\s+)?(short\s+|quick\s+|polite\s+|formal\s+|professional\s+|small\s+)*(thank[- ]you\s+)?(email|e-mail|mail|message|whatsapp message|text|sms|note|letter|reminder|reply|invitation|wish|apology(?: message| email)?)\b(.*)$/i);
+  if (!m) return null;
+  const kindRaw = m[3].toLowerCase(), thanks = !!m[2];
+  const isEmail = /email|e-mail|mail|letter/.test(kindRaw);
+  let rest = m[4].trim(), to = "";
+  const tm = rest.match(/^(?:to|for)\s+((?:my|a|an|the|our)\s+[a-z]+(?:\s+(?:lead|manager|team|owner))?|hr|[A-Z][a-z]+)\b\s*/i);
+  if (tm) { to = tm[1]; rest = rest.slice(tm[0].length).trim(); }
+  if (!to) { const im = rest.match(/^(?:asking|telling|informing|letting|thanking|reminding|inviting|wishing|congratulating|saying sorry to|apologi[sz]ing to)\s+((?:my|a|an|the|our)\s+[a-z]+(?:\s+lead)?|hr)\b/i); if (im && !/^(?:a|an|the)\s+(?:day|price|quote|happy|very|new)\b/i.test(im[1])) to = im[1]; }
+  const name = RECIP[to.toLowerCase()] || (to && /^[A-Z]/.test(to) && !/^(my|a|an|the|our)\b/i.test(to) ? to : "[Name]");
+  let body = "", subject = "";
+  let r = rest.replace(/^(that|which|and)\s+/i, "");
+  let k;
+  if (thanks || /^thanking\b/i.test(r) || /^thank/i.test(kindRaw)) {
+    r = r.replace(/^thanking\s+(?:(?:my|a|an|the)\s+[a-z]+\s+)?/i, "").replace(/^(?:for|after)\s+/i, "");
+    const what = r ? youify(r.replace(/^an?\s+/i, "the ")) : "";
+    body = what ? `Thank you so much for ${/^the /.test(what) ? "your time and help with " + what : what}. I really appreciate it.` : "Thank you so much for everything you have done for me. I really appreciate your help and support.";
+    subject = "Thank you";
+  } else if ((k = r.match(/^(?:asking|requesting)\s+(?:(?:my|a|an|the|our)\s+[a-z]+\s+|hr\s+|them\s+|him\s+|her\s+)?(to|for|about|if|whether)\s+(.+)$/i))) {
+    const what = k[2];
+    if (k[1].toLowerCase() === "to") {
+      const selfAct = !tm && !/(?:my|a|an|the|our)\s+[a-z]+\s+to/i.test(rest) || /^(work|take|leave|go|come|join|have|get|start|finish|attend|use|be)\b/i.test(what);
+      body = selfAct ? `I would like to request permission to ${what}. I will make sure my work is up to date and that I am reachable if anything urgent comes up.` : `Could you please ${what}? Please let me know when it would be convenient.`;
+      subject = selfAct ? "Request: " + what : cap(what);
+    } else if (k[1].toLowerCase() === "for") {
+      body = `I am writing to request ${what}. Please let me know if you need any details from me.`; subject = "Request for " + what;
+    } else { body = `I wanted to ask ${k[1].toLowerCase()} ${what}. Could you please help me with this?`; subject = "Question about " + what.replace(/^(?:my|the)\s+/i, ""); }
+  } else if ((k = r.match(/^(?:telling|informing|letting)\s+(?:(?:my|a|an|the|our)\s+[a-z]+\s+(?:know\s+)?|them\s+(?:know\s+)?|him\s+|her\s+|hr\s+)?(?:know\s+)?(?:that\s+)?(.+)$/i)) ||
+             (k = r.match(/^(?:saying|to say)\s+(?:that\s+)?(?!sorry)(.+)$/i))) {
+    const what = youify(k[1]);
+    body = `I wanted to let you know that ${dot(what)}` + (/delay|late|cancel|postpone|not be able|won'?t/i.test(what) ? " I'm sorry for any inconvenience this may cause." : "");
+    subject = cap(what.replace(/\.$/, "")).slice(0, 70);
+  } else if ((k = r.match(/^(?:saying\s+)?(?:sorry|apologi[sz]ing)\s+(?:for\s+)?(.+)$/i)) || /apology/.test(kindRaw)) {
+    const what = youify((k ? k[1] : r.replace(/^(?:to\s+[a-z ]+?\s+)?for\s+/i, "")).replace(/^for\s+/i, ""));
+    body = `I'm really sorry for ${dot(what || "the trouble")} It wasn't my intention, and I'll make sure it doesn't happen again.`;
+    subject = "Apology";
+  } else if ((k = r.match(/^(?:wishing|to wish)\s+(?:(?:my|a|an|the|our)\s+[a-z]+\s+|them\s+|him\s+|her\s+)?(?:an?\s+)?(.+)$/i)) || /\bwish/.test(kindRaw)) {
+    const what = k ? k[1] : "all the best";
+    body = /birthday/i.test(what) ? "Wishing you a very happy birthday! 🎉 Hope your day is full of joy, and that the year ahead brings you great health and success." : `Wishing you ${what}! All the very best.`;
+    subject = cap(what);
+  } else if ((k = r.match(/^(?:congratulating|to congratulate)\s+(?:(?:my|a|an|the|our)\s+[a-z]+\s+|them\s+|him\s+|her\s+)?(?:on\s+|for\s+)?(.+)$/i))) {
+    const what = youify(k[1]);
+    body = `Congratulations on ${dot(what)} 🎉 You really deserve it. Wishing you all the best for what comes next!`;
+    subject = "Congratulations";
+  } else if ((k = r.match(/^(?:inviting|to invite)\s+(?:(?:my|a|an|the|our)\s+[a-z]+\s+|them\s+)?(.+)$/i)) || /invitation/.test(kindRaw)) {
+    const what = (k ? k[1] : r).replace(/^to\s+/i, "");
+    body = `You're invited to ${dot(what)} It would be lovely to have you there. Please let me know if you can make it.`;
+    subject = "Invitation: " + what;
+  } else if ((k = r.match(/^(?:reminding\s+(?:(?:my|a|an|the)\s+[a-z]+\s+|them\s+)?)?(?:about|of|regarding|for)\s+(.+)$/i)) || /reminder/.test(kindRaw)) {
+    const what = youify((k ? k[1] : r).replace(/^(?:to\s+[a-z ]+?\s+)?(?:about|of|regarding)\s+/i, ""));
+    body = /reminder/.test(kindRaw) || /^remind/i.test(r) ? `This is a gentle reminder about ${dot(what)} Please let me know if you have any questions.` : `I am writing about ${dot(what)} Please let me know your thoughts.`;
+    subject = /reminder/.test(kindRaw) ? "Reminder: " + what : cap(what);
+  } else return null;
+  subject = subject.replace(/\.$/, "");
+  if (isEmail) return `Subject: ${cap(subject)}\n\nDear ${name},\n\n${body}\n\nThank you,\n[Your name]`;
+  return `Hi ${name === "[Name]" ? "" : name + ""}${name === "[Name]" ? "there" : ""},\n\n${body}\n\n[Your name]`.replace("Hi Team,", "Hi team,");
+}
+
+/* ---- rewriting: more polite, or shorter ---- */
+const SHORTEN = [[/\bi am writing (this email )?(in order )?to (inform|let) you (know )?that\s+/gi, ""], [/\bwe would like to (inform you|let you know) that\s+/gi, ""],
+  [/\bplease be informed that\s+/gi, ""], [/\bdue to the fact that\b/gi, "because"], [/\bin order to\b/gi, "to"], [/\bat this point in time\b/gi, "now"],
+  [/\bin the event that\b/gi, "if"], [/\bhas been received by us\b/gi, "has been received"], [/\bis currently being\b/gi, "is being"], [/\bat the present time\b/gi, "now"],
+  [/\beach and every\b/gi, "every"], [/\bin spite of the fact that\b/gi, "although"], [/\bfor the purpose of\b/gi, "for"], [/\bwith regard to\b/gi, "about"],
+  [/\bto a later date\b/gi, ""], [/\buntil a later date\b/gi, ""], [/\bplease do not hesitate to\b/gi, "please"], [/\bget in touch with\b/gi, "contact"],
+  [/\bmade the decision to\b/gi, "decided to"], [/\bthe reason why (.+?) is because\b/gi, "$1 because"], [/\bvery\s+/gi, ""], [/\breally\s+/gi, ""], [/\s{2,}/g, " "]];
+function rewriteTask(q) {
+  const m = q.trim().match(/^(?:please\s+)?(?:make (?:this|it)|rewrite (?:this|it)|say (?:this|it)|rephrase (?:this|it)|reword (?:this|it))\s*(?:in an?\s+)?(more polite|politely|nicer|nicely|in a nicer way|in a polite way|shorter|short|in fewer words|more professional|formal|more formal)\s*(?:way)?\s*[:\-–]\s*["“']?(.+?)["”']?\s*$/i) ||
+            q.trim().match(/^(?:please\s+)?(shorten|summari[sz]e)(?: this| it)?(?: sentence)?(?: in one (?:short )?sentence)?\s*[:\-–]\s*["“']?(.+?)["”']?\s*$/i);
+  if (!m) return null;
+  const how = m[1].toLowerCase(), text = m[2].trim();
+  if (/short|fewer|shorten|summar/.test(how)) {
+    let t = text; for (const [re, to] of SHORTEN) t = t.replace(re, to);
+    t = cap(t.trim()).replace(/\s+([.,])/g, "$1");
+    return t.length < text.length ? t : null;
+  }
+  let t = text.replace(/[.!]+$/, "");
+  let w;
+  if ((w = t.match(/^(?:don'?t|do not|never)\s+(.+)$/i))) { const v = w[1].replace(/\bagain\b/i, "").trim();
+    if (/^be late\b/i.test(v)) return "Could you please be on time from now on? Thank you for understanding.";
+    if (/^call\b/i.test(v)) return `Could you please avoid ${v.replace(/^call/i, "calling")}? Thank you for understanding.`;
+    return `Could you please try not to ${v}? Thank you for understanding.`; }
+  if ((w = t.match(/^(?:why (?:haven'?t|didn'?t) you|you didn'?t|you haven'?t)\s+(.+)$/i))) return `I just wanted to check whether you had a chance to ${w[1]}.`;
+  if ((w = t.match(/^(?:i want|i need|give me)\s+(.+)$/i))) return `Could I please have ${w[1].replace(/^to\s+/i, "")}? Thank you.`;
+  if ((w = t.match(/^(?:you must|you have to|you need to)\s+(.+)$/i))) return `Could you please ${w[1]}? Thank you.`;
+  if (/^[a-z]+\b/i.test(t) && !/^(i|we|you|he|she|they|it|this|that|the|my|your|our)\b/i.test(t)) return `Could you please ${t.charAt(0).toLowerCase() + t.slice(1).replace(/\bnow\b/i, "when you get a chance").replace(/\btoday\b/i, "today, if possible")}? Thank you.`;
+  if (/\b(wrong|mistake|bad|useless|stupid|terrible|careless|incorrect)\b/i.test(t)) return "I think there might be a mistake here. Could we take another look at it together?";
+  if (/\b(late|slow|delayed)\b/i.test(t)) return "I noticed this is running a little late. Is there anything I can do to help move it along?";
+  return null;
+}
+
+/* ---- how-to guides: hand-written steps, matched on the question's key words ---- */
+function howTo(q, F) {
+  if (!F || !F.howto) return null;
+  const s = q.toLowerCase();
+  if (!/^\s*(how (do|can|should) (i|we)\b|how to|what are the steps|steps to|tips (for|to)|ways to|best way to)/.test(s)) return null;
+  const want = new Set(kTokens(s).filter(w => !["make", "step", "way", "best", "tip", "use", "get", "do", "start"].includes(w)));
+  let best = null, bs = 0;
+  for (const g of F.howto) {
+    const keys = kTokens(g.title + " " + (g.keys || ""));
+    const have = new Set(keys); let hit = 0; for (const w of want) if (have.has(w)) hit++;
+    const sc = hit / Math.max(1, want.size);
+    if (sc > bs) { bs = sc; best = g; }
+  }
+  if (!best || bs < 0.6) return null;
+  return `Here's how to ${best.title}:\n` + best.steps.map((x, i) => `${i + 1}. ${x}`).join("\n") + (best.note ? "\n\n" + best.note : "");
+}
+function everydayTool(q, F) {
+  let t;
+  if ((t = wordProblem(q))) return { text: t, tool: "Word-problem solver" };
+  if ((t = rewriteTask(q))) return { text: t, tool: "Rewriter" };
+  if ((t = writeTask(q))) return { text: t + "\n\n(Edit the names and details in [brackets] before sending.)", tool: "Writing helper" };
+  if ((t = howTo(q, F))) return { text: t, tool: "How-to guide" };
+  return null;
+}
+
+if (typeof module !== "undefined") module.exports = { useTool, everydayTool, wordProblem, writeTask, rewriteTask, howTo, convertUnits, emiAnswer, percentAnswer, dateAnswer, parseAmount, garbled, cleanText, isDisambig, extractAnswer, support, tidyAnswer, cannedReply, splitPassages, DocIndex, isFollowUp, resolveRef, normQ, topicOf, aliasTitle, quickFact, normTitle, Tokenizer, Model, sample, answerStream, answerStreamIds, Knowledge, kTokens, fnv1a, showTitle, contextOf, encodeHistory, buildPrompt, defineTarget, formatDefinition, mathAnswer };
 </script>
 <script>
 /* ---------- Model worker ---------- */
@@ -1041,6 +1283,7 @@ async function load() {
   const buf = new Uint8Array(done); let o = 0;
   for (const p of parts) { buf.set(p, o); o += p.length; }
   model = new Model(man, buf.buffer); HIST = !!man.history;
+  TASKS = parseFloat(man.version) >= 3.5;   // v3.5+ was trained on everyday tasks (emails, steps, word problems)
   K = new Knowledge(new URL("../knowledge/", BASE).href, fetchJson);
   let hasK = true; try { await K.init(); } catch { hasK = false; K = null; }
   try { FACTS = await fetchJson(new URL("../knowledge/facts.json", BASE).href); } catch { FACTS = null; }
@@ -1052,6 +1295,30 @@ const SMALLTALK = /^(hi|hello|hey|thanks|thank you|good (morning|evening|night)|
 const wiki = t => "https://simple.wikipedia.org/wiki/" + encodeURIComponent(t.replace(/ /g, "_"));
 const tick = () => new Promise(r => setTimeout(r, 0));
 const SOURCE_FIRST = /^\\s*(what (is|are|was|were)|who (is|was|were|are)|tell me about|explain|what do you know about|define|meaning of)\\b/i;
+let TASKS = false;
+// everyday tasks: writing, rewriting, how-tos and maths word problems need no Wikipedia source, so Truth mode can't check them
+const TASK_WRITE = /^\\s*(please\\s+)?(write|draft|compose|create|prepare|rewrite|reword|shorten|summari[sz]e|make (this|it) (more |less )?(polite|formal|short|shorter|simple|simpler|professional)|say this|how (can|should) i (say|write|reply|tell)|help me (write|draft|reply))\\b/i;
+const TASK_HOWTO = /^\\s*(how (do|can|should) i|how to|what are the steps|steps to|explain step by step|can you tell me how|tips (for|to))\\b/i;
+const TASK_MATHS = /\\b(how much|how many|how far|how long|each pay|total cost|final price|change should|average|ratio|discount|profit|loss|interest on|split|share|when does it end|percentage)\\b/i;
+function isTask(q) {
+  if (TASK_WRITE.test(q) || TASK_HOWTO.test(q)) return true;
+  return /\\d/.test(q) && TASK_MATHS.test(q);   // a word problem: numbers plus a question about them
+}
+// checks every "a × b = c" step in a written answer, so a wrong sum is flagged rather than trusted
+function badMaths(text) {
+  const re = /((?:\\d[\\d,]*(?:\\.\\d+)? [×÷+−\\-*\\/] )+\\d[\\d,]*(?:\\.\\d+)?) = ₹?(\\d[\\d,]*(?:\\.\\d+)?)/g;
+  let m;
+  while ((m = re.exec(text.replace(/₹/g, "")))) {
+    const toks = m[1].replace(/,/g, "").split(" ");
+    let v = parseFloat(toks[0]);
+    for (let j = 1; j < toks.length; j += 2) {
+      const x = parseFloat(toks[j + 1]), op = toks[j];
+      v = op === "×" || op === "*" ? v * x : op === "÷" || op === "/" ? v / x : op === "+" ? v + x : v - x;
+    }
+    if (Math.abs(v - parseFloat(m[2].replace(/,/g, ""))) > 0.011) return true;
+  }
+  return false;
+}
 const NOT_SURE = "I'm not sure about that. I couldn't find it in my sources, and I'd rather not guess. Try asking in a different way, for example: What is ... or Who was ...";
 async function ask(q, hist) {
   hist = HIST && Array.isArray(hist) && isFollowUp(q) ? hist.slice(-4) : [];
@@ -1065,10 +1332,26 @@ async function ask(q, hist) {
   const rq = resolveRef(q, hist);   // question with "he/it/they" replaced by the earlier topic
   const fact = quickFact(rq, FACTS);
   if (fact) return postMessage({ type: "done", text: fact, kind: "Quick fact" });
+  // everyday jobs done exactly by code: word problems, rewriting, emails and messages, how-to guides
+  const ev = everydayTool(q, FACTS);
+  if (ev) return postMessage({ type: "done", text: ev.text, kind: "🛠 " + ev.tool });
   const target = defineTarget(q);
   if (target && K) {
     const senses = await K.define(target).catch(() => null);
     if (senses) return postMessage({ type: "done", text: formatDefinition(target, senses), kind: "Dictionary", sources: [{ label: "WordNet", url: "https://wordnet.princeton.edu/" }] });
+  }
+  if (TASKS && isTask(q)) {
+    const ids = buildPrompt(tok, model, q, "", 220, hist);
+    let last = "", t0 = performance.now(), n = 0;
+    for (const s of answerStreamIds(model, tok, ids, { maxNewTokens: 220, temperature: 0.2 })) {
+      last = s.text;
+      if (++n % 2 === 0) await tick();
+      if (stopFlag) break;
+      if (performance.now() - t0 > 40) { postMessage({ type: "partial", text: last }); t0 = performance.now(); }
+    }
+    let text = String(last).replace(/[ \\t]{2,}/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();   // keep line breaks: emails and steps need them
+    text = text.charAt(0).toUpperCase() + text.slice(1);
+    return postMessage({ type: "done", text, stopped: stopFlag, kind: badMaths(text) ? "✍️ Written by Compass · ⚠ check the numbers" : "✍️ Written by Compass · please check before using" });
   }
   let docs = [], mine = [];
   if (DOCS) {
@@ -1149,7 +1432,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
 };
-const SITE_VERSION = "3.1.1";
+const SITE_VERSION = "3.2";
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 
@@ -1296,7 +1579,7 @@ worker.onmessage = (e) => {
     $("statusText").textContent = `Loading ${pct.toFixed(0)}%`;
   } else if (d.type === "ready") {
     $("brandVer").textContent = "v" + SITE_VERSION;
-    if (d.version) $("brandVer").title = "Website v" + SITE_VERSION + " (source first + Truth mode + tools) · model v" + d.version;
+    if (d.version) $("brandVer").title = "Website v" + SITE_VERSION + " (everyday tools + source first + Truth mode) · model v" + d.version;
     if (d.params) $("aboutSize").textContent = `${d.params < 1e6 ? "under 1" : "about " + Math.round(d.params / 1e6)} million parameters (${d.layers} transformer layers)`;
     ready = true; $("dot").classList.add("on"); $("statusText").textContent = "Compass is ready";
     document.querySelector(".loader")?.remove(); input.disabled = false; input.focus(); updateSend();

@@ -1,10 +1,16 @@
-# 🧭 Compass v3.1 — an AI built and trained from scratch
+# 🧭 Compass v3.1 — an AI built and trained from scratch (website v3.2)
 
 📄 **Project report:** [Compass: an AI language model trained from scratch](https://claude.ai/artifact/EVLyV28cvsCJWpj2xQz8f6)
 
 **Live:** https://manojkadimisetty.github.io/compass/
 
 Compass is a 104M-parameter language model written and trained from scratch (PyTorch, Kaggle 2× T4 GPUs) by Sai Sri Manoj Kadimisetty, running fully in your browser.
+
+**What's new in website v3.2: everyday tools**
+- Maths word problems (bills, discounts, splitting, averages, speed, interest, profit and loss, ratios, time) are worked out exactly by code, step by step
+- Writing helper: short emails and messages (leave, follow-up, thanks, apology, invitation, reminder, congratulations) built from your request, with [brackets] to fill in
+- Rewriter (more polite, or shorter), 46 step-by-step how-to guides, and plain explanations of everyday money words (EMI, credit score, emergency fund)
+- New 50-question everyday test: 13/50 before, 50/50 after; a second 30-question test written before the tools: 30/30. The 200-question test shows no drops
 
 **What's new in website v3.1.1: source first**
 - "What is X / Who was X" questions now answer straight from the matching Wikipedia article's opening lines: correct and nearly instant (under 1 second instead of 20–50)
