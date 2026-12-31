@@ -1,0 +1,2055 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="lavender" data-mode="auto" data-size="m">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compass · an AI trained from scratch</title>
+<meta name="description" content="Compass is a small AI language model built and trained from scratch by Sai Sri Manoj Kadimisetty. It runs entirely in your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧭</text></svg>">
+<style>
+  /* ---------- Themes: an accent colour per theme, light and dark surfaces ---------- */
+  :root { --accent: #875a7b; --accent-2: #b07aa1; }
+  :root { --accent: #875a7b; --accent-2: #b07aa1; }
+  [data-palette="lavender"] { --accent: #875a7b; --accent-2: #b07aa1; }
+  [data-palette="ocean"]    { --accent: #1a73e8; --accent-2: #4f9bff; }
+  [data-palette="mint"]     { --accent: #0f9d74; --accent-2: #36c296; }
+  [data-palette="sunset"]   { --accent: #e8590c; --accent-2: #ff8a3d; }
+  [data-palette="rose"]     { --accent: #d6336c; --accent-2: #f06595; }
+  [data-palette="slate"]    { --accent: #3b4a63; --accent-2: #5d6f8c; }
+
+  :root, [data-mode="light"] {
+    --bg: #f6f6f9; --surface: #ffffff; --surface-2: #f1f1f5; --line: #e4e4ea;
+    --text: #1f2330; --muted: #6b7183; --shadow: 0 1px 2px rgba(20,20,40,.06), 0 4px 14px rgba(20,20,40,.06);
+  }
+  [data-mode="dark"] {
+    --bg: #14161c; --surface: #1c1f27; --surface-2: #242833; --line: #2f3442;
+    --text: #e9ebf0; --muted: #a0a7b6; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25);
+  }
+  @media (prefers-color-scheme: dark) {
+    [data-mode="auto"] {
+      --bg: #14161c; --surface: #1c1f27; --surface-2: #242833; --line: #2f3442;
+      --text: #e9ebf0; --muted: #a0a7b6; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25);
+      }
+  }
+  :root { --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+  [data-mode="dark"] { --accent-soft: color-mix(in srgb, var(--accent) 26%, var(--surface)); }
+  @media (prefers-color-scheme: dark) { [data-mode="auto"] { --accent-soft: color-mix(in srgb, var(--accent) 26%, var(--surface)); } }
+  [data-size="s"] { font-size: 14px; } [data-size="m"] { font-size: 16px; } [data-size="l"] { font-size: 18.5px; }
+  [data-mode="dark"] .tile .ti { background: var(--surface-2) !important; }
+  @media (prefers-color-scheme: dark) { [data-mode="auto"] .tile .ti { background: var(--surface-2) !important; } }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); display: flex; overflow: hidden;
+    font: 1em/1.6 "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  /* ---------- Sidebar ---------- */
+  aside { width: 268px; flex: 0 0 268px; background: var(--surface); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; padding: 16px 12px; gap: 8px; transition: transform .25s; z-index: 20; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 12px; }
+  .brand .mark { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 21px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: var(--shadow); }
+  .brand b { font-size: 1.12em; display: block; line-height: 1.1; }
+  .brand small { color: var(--muted); font-size: .76em; }
+  .new { display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px;
+    background: var(--accent); color: #fff; padding: 11px; font-weight: 600; box-shadow: var(--shadow); }
+  .new:hover { filter: brightness(1.07); }
+  .section { font-size: .74em; font-weight: 700; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; padding: 14px 8px 4px; }
+  .history { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  .history button { text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .92em; }
+  .history button:hover { background: var(--surface-2); }
+  .history button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .history .empty { color: var(--muted); font-size: .86em; padding: 6px 10px; }
+  .side-btn { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 10px; border-radius: 10px; text-align: left; }
+  .side-btn:hover { background: var(--surface-2); }
+  .side-btn .ic { width: 30px; height: 30px; border-radius: 9px; background: var(--accent-soft); display: grid; place-items: center; }
+
+  /* ---------- Main ---------- */
+  .app { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 12px 20px; }
+  .menu { display: none; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; width: 40px; height: 40px; }
+  .status { display: inline-flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line);
+    padding: 6px 12px; border-radius: 99px; font-size: .84em; color: var(--muted); box-shadow: var(--shadow); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #f0ad4e; }
+  .dot.on { background: #2fb171; }
+  .spacer { flex: 1; }
+  .icon-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 12px;
+    display: inline-flex; gap: 6px; align-items: center; box-shadow: var(--shadow); font-size: .9em; }
+  .icon-btn:hover { border-color: var(--accent); }
+  main { flex: 1; overflow-y: auto; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 8px 22px 30px; }
+
+  .hero { text-align: center; padding: 5vh 0 8px; }
+  .hero .badge { font-size: 52px; width: 92px; height: 92px; margin: 0 auto; border-radius: 28px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 35%, transparent); }
+  .hero h2 { font-size: 1.9em; margin: 18px 0 6px; font-weight: 700; letter-spacing: -.01em; }
+  .hero p { color: var(--muted); margin: 0 auto; max-width: 540px; }
+  .loader { max-width: 440px; margin: 22px auto 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .bar { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+  .bar div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 99px; transition: width .2s; }
+  .loader p { margin: 8px 0 0; font-size: .84em; color: var(--muted); }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; margin-top: 26px; }
+  .tile { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 18px; padding: 14px;
+    box-shadow: var(--shadow); transition: transform .12s, border-color .12s; }
+  .tile:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .tile .ti { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 21px; margin-bottom: 10px; }
+  .tile b { display: block; font-size: .95em; }
+  .tile span { display: block; color: var(--muted); font-size: .84em; margin-top: 2px; }
+
+  .msg { display: flex; gap: 12px; margin: 20px 0; }
+  .msg .av { flex: 0 0 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; }
+  .msg.assistant .av { background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+  .msg.user { flex-direction: row-reverse; }
+  .msg.user .av { background: var(--surface-2); border: 1px solid var(--line); }
+  .bubble { max-width: min(640px, 85%); padding: 12px 16px; border-radius: 18px; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.user .bubble { background: var(--accent); color: #fff; border-top-right-radius: 6px; }
+  .msg.assistant .bubble { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); border-top-left-radius: 6px; }
+  .who { font-size: .78em; font-weight: 700; color: var(--accent); margin-bottom: 2px; }
+  .safe-note { margin-top: 10px; padding: 8px 12px; border-radius: 10px; font-size: .85em; white-space: normal; background: color-mix(in srgb, #f5a524 14%, var(--surface)); border: 1px solid color-mix(in srgb, #f5a524 45%, var(--line)); }
+  .safe-note.urgent { background: color-mix(in srgb, #e5484d 14%, var(--surface)); border-color: color-mix(in srgb, #e5484d 50%, var(--line)); }
+  .tools { margin-top: 8px; display: flex; gap: 6px; }
+  .tools button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; font-size: .78em; padding: 3px 9px; color: var(--muted); }
+  .tools button:hover { color: var(--accent); border-color: var(--accent); }
+  .cursor { display: inline-block; width: 8px; height: 1em; background: var(--accent); vertical-align: -2px; margin-left: 2px;
+    border-radius: 2px; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  footer { padding: 6px 22px 14px; }
+  .composer { max-width: 820px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end; background: var(--surface);
+    border: 1.5px solid var(--line); border-radius: 20px; padding: 8px 8px 8px 18px; box-shadow: var(--shadow); }
+  .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  textarea { flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; max-height: 180px; padding: 7px 0; }
+  .send { flex: 0 0 42px; height: 42px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font-size: 1.15em; }
+  .send:disabled { opacity: .35; cursor: default; }
+  .doc-actions { display: flex; gap: 8px; margin: 10px 0; }
+  .doc-add { border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 8px 12px; cursor: pointer; font: inherit; color: inherit; }
+  #docPaste input, #docPaste textarea { width: 100%; box-sizing: border-box; margin: 4px 0; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; }
+  .doc-list { display: grid; gap: 6px; margin: 8px 0; max-height: 220px; overflow: auto; }
+  .doc-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: .9em; }
+  .doc-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-item small { color: var(--muted); }
+  .doc-item button { border: 0; background: none; cursor: pointer; font-size: 1em; }
+  .doc-toggle { display: flex; gap: 8px; align-items: center; font-size: .9em; margin-top: 6px; }
+  .doc-item.mem span { white-space: normal; }
+  .doc-item.mem button { border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; font-size: .8em; }
+  .doc-msg { font-size: .85em; color: var(--muted); min-height: 1em; }
+  .src a.mine { background: var(--accent-soft); }
+  .quote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 10px 10px 0; font-size: .88em; white-space: pre-wrap; }
+  .mic { flex: 0 0 42px; height: 42px; border: 0; border-radius: 14px; background: var(--surface-2); font-size: 1.1em; }
+  .mic.on { background: #e5484d; color: #fff; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(229,72,77,.25); } }
+  .note { max-width: 820px; margin: 8px auto 0; text-align: center; color: var(--muted); font-size: .76em; }
+  .note a { color: inherit; }
+
+  /* ---------- Theme panel ---------- */
+  dialog { border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--text); padding: 22px 24px;
+    width: min(460px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(15,15,30,.45); backdrop-filter: blur(2px); }
+  dialog h3 { margin: 0 0 4px; font-size: 1.2em; }
+  dialog .sub { color: var(--muted); font-size: .88em; margin: 0 0 16px; }
+  .label { font-weight: 650; font-size: .86em; margin: 16px 0 8px; }
+  .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .sw { border: 2px solid var(--line); background: var(--surface-2); border-radius: 14px; padding: 10px; display: flex; align-items: center; gap: 8px; font-size: .88em; }
+  .sw i { width: 22px; height: 22px; border-radius: 50%; display: block; flex: 0 0 22px; }
+  .sw[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 650; }
+  .seg { display: flex; background: var(--surface-2); border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; border: 0; background: none; padding: 8px; border-radius: 9px; font-size: .88em; }
+  .seg button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow); color: var(--accent); font-weight: 650; }
+  .done { margin-top: 20px; width: 100%; border: 0; border-radius: 12px; background: var(--accent); color: #fff; padding: 11px; font-weight: 600; }
+  .about li { margin: 5px 0; }
+
+  .src { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; white-space: normal; font-size: .8em; color: var(--muted); }
+  .src a { text-decoration: none; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 2px 10px; }
+  .src a:hover { text-decoration: underline; }
+  .kind { display: inline-block; font-size: .72em; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 1px 8px; margin-left: 6px; vertical-align: 1px; }
+  .kind:empty { display: none; }
+  .stopped { color: var(--muted); font-size: .82em; font-style: italic; }
+  .send.stop { background: var(--text); color: var(--surface); font-size: .9em; }
+  .guest.net { cursor: pointer; }
+  .guest.net.on { color: #fff; background: var(--accent); border-color: var(--accent); }
+  .guest { display: inline-flex; align-items: center; gap: 6px; font-size: .84em; color: var(--muted); border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 5px 12px; box-shadow: var(--shadow); }
+  .signin-opt { width: 100%; margin-top: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); border-radius: 12px; padding: 11px; font-weight: 600; cursor: not-allowed; display: flex; justify-content: center; gap: 8px; }
+  .soon { font-size: .72em; font-weight: 700; background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 1px 8px; }
+  .scrim { display: none; }
+  @media (max-width: 820px) {
+    aside { position: fixed; inset: 0 auto 0 0; transform: translateX(-100%); box-shadow: var(--shadow); }
+    body.side-open aside { transform: none; }
+    body.side-open .scrim { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 10; }
+    .menu { display: grid; place-items: center; }
+    .topbar { padding: 10px 14px; }
+    .icon-btn .txt { display: none; }
+    .wrap { padding: 4px 14px 24px; }
+    footer { padding: 6px 12px 12px; }
+    .hero h2 { font-size: 1.55em; }
+    .tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tile { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+<aside id="side">
+  <div class="brand"><div class="mark">🧭</div><div><b>Compass <span class="kind" id="brandVer"></span></b><small>Find your direction</small></div></div>
+  <button class="new" id="newBtn">＋ New chat</button>
+  <div class="section">Recent chats</div>
+  <div class="history" id="history"></div>
+  <button class="side-btn" id="folderBtn"><span class="ic">💾</span><span class="lbl">Save chats to a folder</span></button>
+  <button class="side-btn" id="memoryBtn"><span class="ic">🧠</span>My memory <span class="soon" id="memCount"></span></button>
+  <button class="side-btn" id="docsBtn"><span class="ic">📁</span>My documents <span class="soon" id="docsCount"></span></button>
+  <button class="side-btn" id="themeBtn2"><span class="ic">🎨</span>Themes</button>
+  <button class="side-btn" id="aboutBtn"><span class="ic">ℹ️</span>About Compass</button>
+  <button class="side-btn" id="signinBtn"><span class="ic">👤</span>Sign in <span class="soon">Soon</span></button>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<div class="app">
+  <div class="topbar">
+    <button class="menu" id="menuBtn" aria-label="Menu">☰</button>
+    <span class="status"><span class="dot" id="dot"></span><span id="statusText">Loading Compass…</span></span>
+    <span class="spacer"></span>
+    <button class="guest net" id="onlineBtn" title="Offline: everything stays on this device">📴 Offline</button>
+    <button class="guest" id="guestChip" title="You are using Compass as a guest">👤 Guest</button>
+    <button class="icon-btn" id="themeBtn">🎨 <span class="txt">Theme</span></button>
+  </div>
+  <main id="main"><div class="wrap" id="chat"></div></main>
+  <footer>
+    <div class="composer">
+      <button class="mic" id="mic" aria-label="Speak" title="Speak your question" hidden>🎤</button>
+      <textarea id="input" rows="1" placeholder="Ask Compass anything…" disabled></textarea>
+      <button class="send" id="send" disabled aria-label="Send">➤</button>
+    </div>
+    <div class="note">Compass is a small experimental model and often gets facts wrong, so check anything important.
+      Built from scratch by <a href="https://github.com/ManojKadimisetty" target="_blank" rel="noopener">Sai Sri Manoj Kadimisetty</a>.</div>
+  </footer>
+</div>
+
+<dialog id="themes">
+  <h3>🎨 Make it yours</h3>
+  <p class="sub">Pick a colour, light or dark, and a comfortable text size. Saved on this device.</p>
+  <div class="label">Colour</div>
+  <div class="swatches" id="swatches"></div>
+  <div class="label">Appearance</div>
+  <div class="seg" id="modes">
+    <button data-mode="light">☀️ Light</button><button data-mode="dark">🌙 Dark</button><button data-mode="auto">🖥️ Auto</button>
+  </div>
+  <div class="label">Text size</div>
+  <div class="seg" id="sizes">
+    <button data-size="s">Small</button><button data-size="m">Medium</button><button data-size="l">Large</button>
+  </div>
+  <div class="label">Voice</div>
+  <div class="seg" id="voices">
+    <button data-voice="off">🔇 Don't read aloud</button><button data-voice="on">🔊 Read answers aloud</button>
+  </div>
+  <p class="sub" style="margin-top:6px">Tap 🎤 and speak. You can also say "new chat", "stop", "dark mode", "light mode" or "read again".</p>
+  <form method="dialog"><button class="done">Done</button></form>
+</dialog>
+
+<dialog id="docs">
+  <h3>📁 My documents</h3>
+  <p class="sub">Add your own notes, brochures or FAQs, and Compass answers from them first, showing the file as the source.
+    Files stay on this device and are never uploaded.</p>
+  <div class="doc-actions">
+    <label class="doc-add">➕ Add files<input type="file" id="docFile" accept=".txt,.md,.csv,.json,.html,.pdf" multiple hidden></label>
+    <button class="doc-add" id="docPasteBtn">📝 Paste text</button>
+  </div>
+  <div id="docPaste" hidden>
+    <input id="docTitle" placeholder="Title, e.g. Vedant FAQ">
+    <textarea id="docText" rows="6" placeholder="Paste the text here"></textarea>
+    <button class="doc-add" id="docSave">Save</button>
+  </div>
+  <div class="doc-list" id="docList"></div>
+  <label class="doc-toggle"><input type="checkbox" id="docUse" checked> Answer from my documents when they match</label>
+  <p class="doc-msg" id="docMsg"></p>
+  <form method="dialog"><button class="done">Done</button></form>
+</dialog>
+
+<dialog id="folders">
+  <h3>💾 Chats on this computer</h3>
+  <p class="sub">Compass saves every chat as files in a folder you choose, plus a <b>whole-memory</b> file with what you've told it about yourself.
+    Nothing is uploaded. Open an old chat from the sidebar and it carries on where you stopped.</p>
+  <pre class="quote">Compass/
+├── chats/
+│   └── 2027-01-01 Your question …/   chat.json, summary.txt
+└── whole-memory/                     memory.md, memory.json</pre>
+  <p class="doc-msg" id="folderMsg"></p>
+  <p class="doc-msg" id="folderNote"></p>
+  <div class="doc-actions"><button class="doc-add" id="folderPick">📂 Choose folder</button></div>
+  <form method="dialog"><button class="done">Done</button></form>
+</dialog>
+
+<dialog id="memoryDlg">
+  <h3>🧠 My memory</h3>
+  <p class="sub">What Compass remembers about you, kept only on this device. Tell it things like "I work at …", "I live in …" or "Remember that …",
+    or correct it with "No, … is …". Ask "What do you know about me?" any time.</p>
+  <div class="doc-list" id="memList"></div>
+  <div class="doc-actions"><button class="doc-add" id="memClear">🗑️ Forget everything</button></div>
+  <form method="dialog"><button class="done">Done</button></form>
+</dialog>
+
+<dialog id="signin">
+  <h3>👤 Sign in</h3>
+  <p class="sub">Accounts are coming soon. For now, everyone uses Compass as a guest, and your chats are saved only on this device.</p>
+  <button class="signin-opt" disabled>Continue with Google <span class="soon">Coming soon</span></button>
+  <button class="signin-opt" disabled>Continue with email <span class="soon">Coming soon</span></button>
+  <form method="dialog"><button class="done">Continue as guest</button></form>
+</dialog>
+
+<dialog id="about" class="about">
+  <h3>🧭 About Compass</h3>
+  <p>Compass is a GPT-style language model built and trained from zero by <b>Sai Sri Manoj Kadimisetty</b>, with no pretrained weights.</p>
+  <ul>
+    <li><b>Size:</b> <span id="aboutSize">about 50 million parameters (8 transformer layers)</span></li>
+    <li><b>Learned from:</b> Wikipedia (Simple English and English), SQuAD 2.0 reading questions, OpenAssistant conversations and Databricks Dolly 15k</li>
+    <li><b>Looks things up:</b> opening lines of Simple English Wikipedia articles, the WordNet dictionary and a table of checked quick facts (countries, science, abbreviations), and it does maths exactly</li>
+    <li><b>Trained on:</b> free NVIDIA T4 GPUs on Kaggle</li>
+    <li><b>Runs on:</b> your own device. Nothing you type leaves your browser.</li>
+  </ul>
+  <p>It's tiny next to ChatGPT, Gemini or Claude, so treat its answers as a starting point, not as facts. For health, legal or money decisions, ask a qualified professional.</p>
+  <p style="font-size:.8em;color:var(--muted)">Data: Wikipedia contributors (CC BY-SA), SQuAD 2.0 (CC BY-SA 4.0), OpenAssistant oasst1 (Apache 2.0), Databricks Dolly 15k (CC BY-SA 3.0), Princeton WordNet (WordNet licence), country facts from mledoze/countries (ODbL).</p>
+  <form method="dialog"><button class="done">Close</button></form>
+</dialog>
+
+<script id="engine" type="text/plain">// Compass inference engine: byte-level BPE tokenizer + GPT forward pass with KV cache.
+// Runs in a browser Web Worker or in Node (for testing). No dependencies.
+
+// ---------------- Tokenizer (GPT-2 style byte-level BPE) ----------------
+function bytesToUnicode() {
+  const bs = [];
+  for (let i = 33; i <= 126; i++) bs.push(i);
+  for (let i = 161; i <= 172; i++) bs.push(i);
+  for (let i = 174; i <= 255; i++) bs.push(i);
+  const cs = bs.slice();
+  let n = 0;
+  for (let b = 0; b < 256; b++) {
+    if (!bs.includes(b)) { bs.push(b); cs.push(256 + n); n++; }
+  }
+  const enc = {}, dec = {};
+  bs.forEach((b, i) => { enc[b] = String.fromCharCode(cs[i]); dec[String.fromCharCode(cs[i])] = b; });
+  return { enc, dec };
+}
+
+class Tokenizer {
+  constructor({ vocab, merges }) {
+    this.vocab = vocab;
+    this.inv = {};
+    for (const [t, i] of Object.entries(vocab)) this.inv[i] = t;
+    this.ranks = new Map();
+    merges.forEach((m, i) => this.ranks.set(m, i));
+    const { enc, dec } = bytesToUnicode();
+    this.byteEnc = enc; this.byteDec = dec;
+    this.cache = new Map();
+    this.pat = /'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
+    this.utf8 = new TextEncoder();
+  }
+  bpe(word) {
+    if (this.cache.has(word)) return this.cache.get(word);
+    let parts = Array.from(word);
+    while (parts.length > 1) {
+      let best = -1, bestRank = Infinity;
+      for (let i = 0; i < parts.length - 1; i++) {
+        const r = this.ranks.get(parts[i] + " " + parts[i + 1]);
+        if (r !== undefined && r < bestRank) { bestRank = r; best = i; }
+      }
+      if (best < 0) break;
+      const a = parts[best], b = parts[best + 1], out = [];
+      for (let i = 0; i < parts.length; i++) {
+        if (i < parts.length - 1 && parts[i] === a && parts[i + 1] === b) { out.push(a + b); i++; }
+        else out.push(parts[i]);
+      }
+      parts = out;
+    }
+    this.cache.set(word, parts);
+    return parts;
+  }
+  encode(text) {
+    const ids = [];
+    for (const m of text.matchAll(this.pat)) {
+      const mapped = Array.from(this.utf8.encode(m[0]), b => this.byteEnc[b]).join("");
+      for (const piece of this.bpe(mapped)) {
+        const id = this.vocab[piece];
+        if (id !== undefined) ids.push(id);
+      }
+    }
+    return ids;
+  }
+  decode(ids) {
+    const bytes = [];
+    for (const id of ids) {
+      const t = this.inv[id];
+      if (t === undefined || t.startsWith("<|")) continue;
+      for (const ch of t) { const b = this.byteDec[ch]; if (b !== undefined) bytes.push(b); }
+    }
+    return new TextDecoder("utf-8", { fatal: false }).decode(new Uint8Array(bytes));
+  }
+}
+
+// ---------------- Model ----------------
+function erf(x) { // Abramowitz-Stegun 7.1.26 refined; max error ~1e-7 with this variant
+  const s = Math.sign(x); x = Math.abs(x);
+  const t = 1 / (1 + 0.5 * x);
+  const y = 1 - t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+    t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+  return s * y;
+}
+const gelu = x => 0.5 * x * (1 + erf(x / Math.SQRT2));
+
+class Model {
+  constructor(manifest, buffer) {
+    this.cfg = manifest.config;
+    this.vocabSize = manifest.vocab_size;
+    this.special = manifest.special;
+    this.t = {};
+    for (const e of manifest.tensors) {
+      if (e.dtype === "int8") {
+        const [rows, cols] = e.shape;
+        this.t[e.name] = { q: new Int8Array(buffer, e.offset, rows * cols),
+                           s: new Float32Array(buffer, e.scale_offset, rows), rows, cols };
+      } else {
+        const n = e.shape.reduce((a, b) => a * b, 1);
+        this.t[e.name] = new Float32Array(buffer, e.offset, n);
+      }
+    }
+    this.reset();
+  }
+  reset() {
+    const { n_layer, n_embd, block_size } = this.cfg;
+    this.k = []; this.v = [];
+    for (let l = 0; l < n_layer; l++) {
+      this.k.push(new Float32Array(block_size * n_embd));
+      this.v.push(new Float32Array(block_size * n_embd));
+    }
+    this.pos = 0;
+  }
+  // y = W x for an int8 row-quantized matrix W [rows x cols]
+  matvec(W, x, out) {
+    const { q, s, rows, cols } = W;
+    for (let r = 0; r < rows; r++) {
+      let acc = 0, o = r * cols;
+      for (let c = 0; c < cols; c++) acc += q[o + c] * x[c];
+      out[r] = acc * s[r];
+    }
+    return out;
+  }
+  embedRow(W, row, out) {
+    const { q, s, cols } = W, o = row * cols, sc = s[row];
+    for (let c = 0; c < cols; c++) out[c] = q[o + c] * sc;
+    return out;
+  }
+  layerNorm(x, w, b, out) {
+    const n = x.length; let mean = 0, v = 0;
+    for (let i = 0; i < n; i++) mean += x[i];
+    mean /= n;
+    for (let i = 0; i < n; i++) { const d = x[i] - mean; v += d * d; }
+    const inv = 1 / Math.sqrt(v / n + 1e-5);
+    for (let i = 0; i < n; i++) out[i] = (x[i] - mean) * inv * w[i] + b[i];
+    return out;
+  }
+  // Process one token at position this.pos; returns logits Float32Array(vocab)
+  step(token) {
+    const { n_layer, n_head, n_embd, block_size } = this.cfg;
+    if (this.pos >= block_size) throw new Error("context full");
+    const C = n_embd, H = n_head, D = C / H, t = this.t, p = this.pos;
+    const x = this.embedRow(t["tok_emb.weight"], token, new Float32Array(C));
+    const pe = this.embedRow(t["pos_emb.weight"], p, new Float32Array(C));   // also stored as int8 rows
+    for (let i = 0; i < C; i++) x[i] += pe[i];
+    const h = new Float32Array(C), qkv = new Float32Array(3 * C), att = new Float32Array(C),
+          proj = new Float32Array(C), fc = new Float32Array(4 * C), scores = new Float32Array(p + 1);
+    const scale = 1 / Math.sqrt(D);
+    for (let l = 0; l < n_layer; l++) {
+      const pre = `blocks.${l}.`;
+      this.layerNorm(x, t[pre + "ln1.weight"], t[pre + "ln1.bias"], h);
+      this.matvec(t[pre + "attn.qkv.weight"], h, qkv);
+      const K = this.k[l], V = this.v[l];
+      K.set(qkv.subarray(C, 2 * C), p * C);
+      V.set(qkv.subarray(2 * C, 3 * C), p * C);
+      for (let hd = 0; hd < H; hd++) {
+        const qo = hd * D;
+        let mx = -Infinity;
+        for (let j = 0; j <= p; j++) {
+          let s = 0; const ko = j * C + qo;
+          for (let d = 0; d < D; d++) s += qkv[qo + d] * K[ko + d];
+          s *= scale; scores[j] = s; if (s > mx) mx = s;
+        }
+        let sum = 0;
+        for (let j = 0; j <= p; j++) { scores[j] = Math.exp(scores[j] - mx); sum += scores[j]; }
+        for (let d = 0; d < D; d++) att[qo + d] = 0;
+        for (let j = 0; j <= p; j++) {
+          const w = scores[j] / sum, vo = j * C + qo;
+          for (let d = 0; d < D; d++) att[qo + d] += w * V[vo + d];
+        }
+      }
+      this.matvec(t[pre + "attn.proj.weight"], att, proj);
+      for (let i = 0; i < C; i++) x[i] += proj[i];
+      this.layerNorm(x, t[pre + "ln2.weight"], t[pre + "ln2.bias"], h);
+      this.matvec(t[pre + "mlp.fc.weight"], h, fc);
+      for (let i = 0; i < 4 * C; i++) fc[i] = gelu(fc[i]);
+      this.matvec(t[pre + "mlp.proj.weight"], fc, proj);
+      for (let i = 0; i < C; i++) x[i] += proj[i];
+    }
+    this.layerNorm(x, t["ln_f.weight"], t["ln_f.bias"], h);
+    this.pos++;
+    return this.matvec(t["tok_emb.weight"], h, new Float32Array(this.vocabSize)); // tied output head
+  }
+}
+
+// ---------------- Sampling (same settings as the training notebook) ----------------
+function sample(logits, recent, { temperature = 0.7, topK = 40, repPenalty = 1.15, rand = Math.random } = {}) {
+  const l = Float32Array.from(logits, v => v / Math.max(temperature, 1e-5));
+  for (const id of new Set(recent)) l[id] = l[id] > 0 ? l[id] / repPenalty : l[id] * repPenalty;
+  const idx = Array.from(l.keys()).sort((a, b) => l[b] - l[a]).slice(0, topK);
+  const mx = l[idx[0]];
+  const p = idx.map(i => Math.exp(l[i] - mx));
+  const sum = p.reduce((a, b) => a + b, 0);
+  let r = rand() * sum;
+  for (let i = 0; i < idx.length; i++) { r -= p[i]; if (r <= 0) return idx[i]; }
+  return idx[idx.length - 1];
+}
+
+// Generate an answer token by token. onToken(textSoFar) is called as text grows.
+function* answerStream(model, tok, question, opts = {}) {
+  const sp = model.special;
+  const prompt = [sp["<|user|>"], ...tok.encode(" " + question.trim()), sp["<|assistant|>"]];
+  const maxNew = opts.maxNewTokens || 200;
+  const room = model.cfg.block_size - maxNew;
+  const ctx = prompt.slice(-Math.max(8, room));
+  model.reset();
+  let logits;
+  for (const id of ctx) logits = model.step(id);
+  const all = ctx.slice(), out = [];
+  for (let i = 0; i < maxNew && model.pos < model.cfg.block_size; i++) {
+    // never repeat the same three-word sequence: stops loops like "Avul Pakir Avul Pakir ..."
+    const n = out.length;
+    if (n >= 2) for (let j = 0; j + 2 < n; j++) if (out[j] === out[n - 2] && out[j + 1] === out[n - 1]) logits[out[j + 2]] = -Infinity;
+    const next = opts.greedy ? logits.indexOf(Math.max(...logits)) : sample(logits, all.slice(-64), opts);
+    if (next === sp["<|endoftext|>"]) break;
+    out.push(next); all.push(next);
+    yield { ids: out.slice(), text: tok.decode(out) };
+    logits = model.step(next);
+  }
+}
+
+
+// Generate from a ready list of prompt ids (used with looked-up context).
+function* answerStreamIds(model, tok, promptIds, opts = {}) {
+  const sp = model.special;
+  const maxNew = opts.maxNewTokens || 160;
+  const ctx = promptIds.slice(-Math.max(8, model.cfg.block_size - maxNew));
+  model.reset();
+  let logits;
+  for (const id of ctx) logits = model.step(id);
+  const all = ctx.slice(), out = [];
+  for (let i = 0; i < maxNew && model.pos < model.cfg.block_size; i++) {
+    // never repeat the same three-word sequence: stops loops like "Avul Pakir Avul Pakir ..."
+    const n = out.length;
+    if (n >= 2) for (let j = 0; j + 2 < n; j++) if (out[j] === out[n - 2] && out[j + 1] === out[n - 1]) logits[out[j + 2]] = -Infinity;
+    const next = opts.greedy ? logits.indexOf(Math.max(...logits)) : sample(logits, all.slice(-64), opts);
+    if (next === sp["<|endoftext|>"]) break;
+    out.push(next); all.push(next);
+    yield { ids: out.slice(), text: tok.decode(out) };
+    logits = model.step(next);
+  }
+}
+
+// ---------------- Knowledge lookup (same rules as the Kaggle notebooks) ----------------
+const STOP = new Set(`a an and are as at be been but by can could did do does for from had has have he her his how i if in
+into is it its me my no not of on or our she so than that the their them then there these they this to was we were
+what when where which who whom whose why will with would you your about tell explain define meaning mean means
+please give list name some any also`.split(/\s+/));
+function normWord(w) {
+  if (w.length > 4 && w.endsWith("ies")) return w.slice(0, -3) + "y";
+  if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) return w.slice(0, -1);
+  return w;
+}
+function kTokens(text) { return (text.toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => !STOP.has(w)).map(normWord); }
+function fnv1a(s) {
+  let h = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(s)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
+function showTitle(t) { return t.replace(/\s*\([^)]*\)\s*$/, ""); }
+
+// Simple Wikipedia text sometimes carries a reference glued into a sentence ("...relativity.Wald, Robert M. 1984. General Relativity. University of Chicago Press.")
+function cleanText(t) {
+  return String(t)
+    .replace(/([.!?])\s*[A-Z][A-Za-z'\-]+, [A-Z][A-Za-z.\- ]{0,40}?(\(eds?\.?\)\s*)?\d{4}[a-z]?\. [^.]{2,120}\.(\s*[^.]{0,80}(Press|Publishing|Publishers|Books|University)[^.]{0,40}\.)?/g, "$1 ")
+    .replace(/\(\s*[,;][^()]*\)|\(\s*\)/g, "").replace(/\(\s*(;\s*)+/g, "(")
+    .replace(/([a-z]{2})\.([A-Z][a-z])/g, "$1. $2")
+    .replace(/\s{2,}/g, " ").trim();
+}
+function isDisambig(t) { return /\b(could|may|can) (also )?(refer to|mean)\b/i.test(String(t).slice(0, 120)); }
+// first sentences of a source, used when the model's own words can't be backed by it
+function extractAnswer(doc, maxChars = 320) {
+  const t = cleanText(doc.text).replace(/\s*\*.*$/s, "");
+  const sents = t.match(/[^.!?]+[.!?]+(\s|$)/g) || [t];
+  let out = "";
+  for (const s of sents) { if (out && (out + s).length > maxChars) break; out += s; }
+  return out.trim();
+}
+// how much of an answer is backed by its sources: share of its content words (and all its numbers) found there
+function support(answer, context) {
+  const ctx = new Set(kTokens(context));
+  const words = kTokens(answer).filter(w => w.length > 2);
+  if (!words.length) return 1;
+  const nums = (answer.match(/\d+/g) || []).filter(n => n.length >= 2);
+  const numsOk = nums.every(n => context.includes(n));
+  const hit = words.filter(w => ctx.has(w)).length / words.length;
+  return numsOk ? hit : Math.min(hit, 0.4);
+}
+// a word in the answer that is a near-miss spelling of a source word ("Kalum" for "Kalam") means the model garbled it
+function edit1or2(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return false;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length] <= 2;
+}
+function garbled(answer, context) {
+  const ctxWords = new Set((context.toLowerCase().match(/[a-z]{4,}/g) || []));
+  const list = [...ctxWords];
+  for (const w of new Set(answer.toLowerCase().match(/[a-z]{4,}/g) || [])) {
+    if (ctxWords.has(w) || STOP.has(w)) continue;
+    if (list.some(c => c[0] === w[0] && c !== w && edit1or2(w, c) && !c.startsWith(w) && !w.startsWith(c))) return true;
+  }
+  return false;
+}
+// tidy a generated answer: drop glued-on references and a sentence cut off at the length limit
+function tidyAnswer(a) {
+  let t = cleanText(a);
+  const m = t.match(/^[\s\S]*[.!?](?=\s|$)/);
+  if (m && m[0].length > 20 && m[0].length < t.length) t = m[0];
+  t = t.trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+// fixed replies for greetings, thanks and questions about Compass itself (a small model is unreliable at these)
+const ME = "I'm Compass, a small AI built and trained from scratch by Sai Sri Manoj Kadimisetty.";
+const CANNED = [
+  [/\b(who|which (person|company)|what company)\b.*\b(made|make|created?|built|build|invented?|developed?|trained?|designed?|programmed?|wrote|coded|owns?)\b.*\b(you|compass)\b|\byour (creator|maker|developer|inventor|owner|father|founder)\b|\bwho('s| is) behind you\b/i,
+    "I was built and trained from scratch by Sai Sri Manoj Kadimisetty. I'm a 104-million-parameter language model, and I run entirely in your browser."],
+  [/\b(are you|r u) (chat ?gpt|gpt|gemini|claude|bard|copilot|openai|google)\b/i,
+    "No. " + ME + " I'm much smaller than assistants like ChatGPT or Gemini, so I look things up in Simple English Wikipedia and show my sources."],
+  [/\b(are you|r u) (a )?(human|real|person|robot|bot|alive|ai)\b/i,
+    "I'm an AI, not a person. " + ME],
+  [/^\s*(who|what) (are|r) (you|u)\b|\bwhat('?s| is) your name\b|\bintroduce yourself\b|\btell me about (yourself|you)\b/i,
+    ME + " I answer questions using Simple English Wikipedia and show where each answer came from. I also do quick facts, maths and word meanings."],
+  [/\bwhat can (you|u) do\b|\bhow can you help\b|\bwhat do you do\b|\bhelp me\s*$/i,
+    "I can answer general-knowledge questions with sources from Simple English Wikipedia, give quick facts (capitals, currencies, abbreviations), explain word meanings, and answer from your own files in 📁 My documents. I also use tools for exact answers: a calculator, unit converter (including sq ft, sq yd, acres and guntha), EMI and interest calculator, GST, and dates (\"how many days until 15 August?\"). I'm small, so I'll say when I'm not sure."],
+  [/\bhow (do|does) (you|compass) work\b|\bhow (were|are) you (made|built|trained)\b/i,
+    "I'm a decoder-only transformer with 104 million parameters, trained from scratch on English Wikipedia, then taught to answer questions. When you ask something, I look up Simple English Wikipedia, read the best passages and write an answer from them, with the sources shown."],
+  [/\bhow old are you\b|\bwhen were you (born|made|created)\b/i,
+    "I was first trained in December 2026. " + ME],
+  [/\bhow (are|r) (you|u)( doing)?( today)?\b|\bhow('?s| is) it going\b|\bwhat'?s up\b|\bhow do you do\b/i,
+    "I'm doing well, thanks for asking! What would you like to know?"],
+  [/^\s*(thanks?|thank you|thx|ty|great|awesome|nice|cool|ok(ay)?|good job|well done)\b[\s\S]{0,30}$/i,
+    "You're welcome! Ask me anything else."],
+  [/^\s*(bye|goodbye|see you|good night|gn)\b/i,
+    "Goodbye! Come back any time."],
+  [/^\s*(good (morning|afternoon|evening))\b/i,
+    "Good day to you too! What would you like to know?"],
+  [/^\s*(hi+|hello+|hey+|hola|namaste|namaskar|yo)\b[\s,!.]*(compass|there|buddy)?[\s,!.]*$/i,
+    "Hello! I'm Compass. What would you like to know?"],
+  [/\bshould i\b.*\b(invest\w*|buy|sell|loan|borrow|shares?|stocks?|crypto\w*|bitcoin|mutual funds?|gold|sip|fd|insurance)\b/i,
+    "I can't tell you what to do with your money: that depends on your situation, and I'm a small AI that can be wrong. A qualified financial advisor can help with that decision. I can explain the ideas, though. Try \"What is a loan?\", \"What is a share?\" or \"What is a mutual fund?\""],
+  [/\b(what|which) (medicine|medicines|tablet|tablets|drug|drugs|medication|pill|pills)\b.*\b(take|use|have)\b|\b(medicine|tablet|dose|dosage) (should|can|do) i\b|\bhow (much|many) (tablets?|pills?|mg)\b/i,
+    "I can't recommend medicines or doses: what's safe depends on your health, age and other medicines, and I'm a small AI that can be wrong. Please ask a doctor or pharmacist. If it's urgent, call 112 or go to the nearest hospital."],
+  [/\b(weather|temperature|rain|forecast)\b.*\b(today|now|tomorrow|this week|outside)\b|\b(today'?s|latest|current|live) (news|weather|score|price|rate|gold rate|petrol price)\b|\bwhat (time|day|date) is it\b|\bwhat('?s| is) the (time|date)( now| today)?\s*\??\s*$|\b(share|stock) price (of|today)\b/i,
+    "I can't check live information like today's weather, news, prices or the time: I only know what I learned in training plus my Wikipedia lookup, which doesn't change day to day. A weather, news or finance app will have the latest."],
+  [/\bcan i trust\b|\b(are|is) (you|compass) (always )?(right|accurate|correct|reliable|true)\b|\bdo you (ever )?(lie|make (things|stuff) up)\b/i,
+    "Not always. I'm a small experimental model, so I show my sources: please check them for anything important. When I can't find something, I'll say I'm not sure instead of guessing."],
+  [/\bwhy are you called compass\b|\bwhy (the name )?compass\b/i,
+    "A compass doesn't walk the path for you, it points you in the right direction. That's what I try to do: point you to the right answer and show where it came from."],
+];
+function cannedReply(q) {
+  const s = String(q).replace(/’/g, "'");
+  // "hi compass, how are you" — answer the question part
+  const rest = s.replace(/^\s*(hi+|hello+|hey+|namaste)\b[\s,!.]*(compass)?[\s,!.]*/i, "");
+  for (const [re, reply] of CANNED) if (re.test(rest || s)) return reply;
+  for (const [re, reply] of CANNED) if (re.test(s)) return reply;
+  return null;
+}
+class Knowledge {
+  constructor(base, fetchJson) { this.base = base; this.fetchJson = fetchJson; this.cache = new Map(); this.meta = null; }
+  async get(path) {
+    if (!this.cache.has(path)) this.cache.set(path, this.fetchJson(this.base + path).catch(e => { this.cache.delete(path); throw e; }));
+    return this.cache.get(path);
+  }
+  async init() { if (!this.meta) this.meta = await this.get("meta.json"); return this.meta; }
+  idxPath(key) { return `idx/${String(fnv1a(key) % this.meta.n_index).padStart(3, "0")}.json.gz`; }
+  async lookup(key) { return (await this.get(this.idxPath(key)))[key]; }
+  async retrieve(question, k = 2, preferTitle = null) {
+    await this.init();
+    const words = question.toLowerCase().match(/[a-z0-9]+/g) || [];
+    const terms = [...new Set(kTokens(question))];
+    const keys = [];
+    for (let n = Math.min(4, words.length); n >= 1; n--)
+      for (let s = 0; s + n <= words.length; s++) {
+        const g = words.slice(s, s + n);
+        if (n === 1 && STOP.has(g[0])) continue;
+        keys.push(["t:" + g.join(" "), n]);
+      }
+    const score = new Map();
+    const add = (d, v) => score.set(d, (score.get(d) || 0) + v);
+    const vals = await Promise.all([...terms.map(t => this.lookup(t)), ...keys.map(([key]) => this.lookup(key))]);
+    terms.forEach((t, i) => { const p = vals[i]; if (Array.isArray(p)) for (let j = 0; j < p.length; j += 2) add(p[j], p[j + 1]); });
+    keys.forEach(([, n], i) => { const d = vals[terms.length + i]; if (Number.isInteger(d)) add(d, 40 * n); });
+    // an alias such as "H2O" -> "Water" names the article the question is really about
+    if (preferTitle) { const d = await this.lookup("t:" + normTitle(preferTitle)); if (Number.isInteger(d)) add(d, 200); }
+    // ties broken by lower id, matching Python's Counter.most_common insertion order closely enough
+    const who = /^\s*who (is|was|were|are)\b/i.test(question);
+    const top = [...score.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, who ? k + 3 : k);
+    let docs = await Promise.all(top.map(async ([d, s]) => {
+      const file = Math.floor(d / this.meta.docs_per_file);
+      const arr = await this.get(`docs/${String(file).padStart(3, "0")}.json.gz`);
+      const [title, text] = arr[d % this.meta.docs_per_file];
+      return { id: d, title, text: cleanText(text), score: s, disambig: isDisambig(text) };
+    }));
+    // a "could refer to" page is a list of meanings, not an answer
+    docs.forEach(x => { if (x.disambig) x.score -= 200; });
+    // "Who was ...?" is about a person: prefer passages that read like a biography (birth years), not a station or film named after them
+    if (who) {
+      const person = /\((born|c\.|\d{3,4}|\d{1,2} [A-Z][a-z]+ \d{3,4}|[A-Z][a-z]+ \d{1,2},? \d{3,4})|\bwas born\b|\bfounder of\b|\bwas born\b|\b(was|is) an? [a-z -]*(actor|actress|singer|writer|poet|politician|player|scientist|leader|king|queen|emperor|president|monk|saint|philosopher|engineer|ruler)\b/i;
+      const place = /\b(station|terminus|airport|stadium|film|movie|album|song|university|college|road|bridge|district|ship|island|square|party|award|prize|street|building|temple|park|school)\b/i;
+      const qw = new Set(normTitle(question).split(" "));
+      const HONOR = new Set(["chhatrapati", "mahatma", "swami", "sir", "dr", "shri", "sri", "saint", "st", "lord", "maharaj", "king", "queen", "president", "prime", "minister", "the", "of"]);
+      docs.forEach(x => {
+        if (person.test(x.text.slice(0, 200))) x.score += 30;
+        if (place.test(x.text.slice(0, 120))) x.score -= 30;
+        // the article named exactly after the person beats one named after something of theirs ("... Terminus")
+        const tw = normTitle(showTitle(x.title)).split(" ");
+        const extra = tw.filter(w => w.length > 1 && !qw.has(w) && !HONOR.has(w)).length;
+        x.score -= 25 * extra;
+        if (tw.filter(w => w.length > 1).every(w => qw.has(w) || HONOR.has(w))) x.score += 40;
+      });
+    }
+    return docs.sort((a, b) => b.score - a.score || a.id - b.id).slice(0, k);
+  }
+  async define(word) {
+    await this.init();
+    const w = word.toLowerCase().trim();
+    const look = async x => (await this.get(`dict/${String(fnv1a(x) % this.meta.n_dict).padStart(2, "0")}.json.gz`))[x];
+    return (await look(w)) || (normWord(w) !== w && await look(normWord(w))) || (w.endsWith("es") && await look(w.slice(0, -2))) || null;
+  }
+}
+function normTitle(t) { return (String(t).toLowerCase().match(/[a-z0-9]+/g) || []).join(" "); }
+
+// ---------------- Quick facts: exact answers for common questions (like the calculator) ----------------
+function normQ(q) {
+  return String(q).toLowerCase().replace(/’/g, "'").replace(/\bwhat's\b/g, "what is").replace(/\bwho's\b/g, "who is")
+    .replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim().replace(/^(hey |ok |okay )?compass /, "").replace(/^(please |can you tell me |tell me |do you know )/, "")
+    .replace(/^how many (\w+) are (in|there in) /, "how many $1 in ");
+}
+// the thing a "what is X / who was X / tell me about X" question is about
+function topicOf(q) {
+  const m = normQ(q).match(/^(?:what|who) (?:is|are|was|were) (?:an? |the )?(.+)$|^(?:tell me about|explain|define|about) (?:an? |the )?(.+)$/);
+  return m ? (m[1] || m[2]).trim() : null;
+}
+// "Where was he born?" after "Who was Mahatma Gandhi?" -> "Where was Mahatma Gandhi born?"
+function resolveRef(q, history) {
+  if (!history || !history.length) return q;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const t = topicOf(history[i][0]);
+    if (!t) continue;
+    const name = t.replace(/\b\w/g, c => c.toUpperCase());
+    const r = q.replace(/\b(he|she|it|they|him|her|them)\b/i, name).replace(/\b(his|its|their)\b/i, name + "'s");
+    return r;
+  }
+  return q;
+}
+// Only follow-ups get the earlier turns: a fresh question is answered on its own, so old topics can't leak in.
+function isFollowUp(q) {
+  const s = normQ(q);
+  return /\b(he|she|it|they|him|her|them|his|its|their|this|that|these|those)\b/.test(s) ||
+    /^(and|also|so|but|then|why|how come|what else|more|tell me more|go on|continue|explain more|can you explain|in simple|simpler|shorter|example|give me an example)\b/.test(s) ||
+    (s.split(" ").length <= 3 && !/^(what|who|where|when|define|explain|tell me about)\b/.test(s));
+}
+function aliasTitle(q, F) { const t = topicOf(q); return F && t && F.aliases[t] ? F.aliases[t] : null; }
+function findCountry(name, F) {
+  name = name.replace(/^the /, "").trim();
+  const n = (F.country_alias[name] || name).toLowerCase();
+  return F.countries.find(c => c[0].toLowerCase() === n) || null;
+}
+const THE = /^(united|netherlands|philippines|bahamas|gambia|maldives|czech|dominican|central african|marshall|solomon|comoros|seychelles)/i;
+const cname = n => (THE.test(n) ? "the " : "") + n;
+const endDot = t => t.replace(/\.+$/, "") + ".";
+const listWords = a => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+function quickFact(q, F) {
+  if (!F) return null;
+  const s = normQ(q);
+  let m;
+  // acronyms: "what does CPU stand for", "full form of GST", "UPI full form"
+  if ((m = s.match(/^(?:what does |what do )?(?:the )?([a-z0-9]{2,6}) (?:stand for|stands for|full form|fullform|mean)$/) ||
+           s.match(/^(?:what is )?(?:the )?(?:full form|fullform|expansion|abbreviation) (?:of )?([a-z0-9]{2,6})$/))) {
+    const e = F.acronyms[m[1]];
+    if (e) return `${m[1].toUpperCase()} stands for ${e}.`;
+  }
+  // "What is GST?" / "What does BHK mean in real estate?" -> the abbreviation's full form
+  if ((m = s.match(/^what (?:is|are) (?:an? |the )?([a-z]{2,6})$/) || s.match(/^what does ([a-z0-9]{2,6}) (?:mean|stand for) in (?:.+)$/))) {
+    const e = F.acronyms[m[1]];
+    if (e && !(F.aliases[m[1]] && m[0].startsWith("what is"))) return `${m[1].toUpperCase()} stands for ${e}.`;
+  }
+  // Indian states and union territories
+  if (F.india_capitals && (m = s.match(/^(?:what is |which is |name )?(?:the )?capital(?: city)? of (.+)$/) || s.match(/^(?:what is )?(.+?) s? capital(?: city)?$/))) {
+    const st = m[1].replace(/^the /, "").trim(), c = F.india_capitals[st];
+    if (c) return `The capital of ${st.replace(/\b[a-z]/g, x => x.toUpperCase()).replace(/\bAnd\b/g, "and")} is ${c}.`;
+  }
+  // countries: capital, currency, language, continent
+  if ((m = s.match(/^(?:what is |which is |name )?(?:the )?capital(?: city)? of (.+)$/) || s.match(/^(?:what is )?(.+?) s? capital(?: city)?$/))) {
+    const c = findCountry(m[1], F);
+    if (c && c[1].length) return c[1].length === 1 ? endDot(`The capital of ${cname(c[0])} is ${c[1][0]}`) : endDot(`${cname(c[0]).replace(/^t/, "T")} has more than one capital: ${listWords(c[1])}`);
+  }
+  if ((m = s.match(/^(?:what is )?(?:the )?(?:currency|money) (?:of|used in|in) (.+)$/) || s.match(/^what (?:currency|money) (?:does|do|is used in) (.+?)(?: use)?$/) || s.match(/^(.+?) currency$/))) {
+    const c = findCountry(m[1], F);
+    if (c && c[2].length) return `The currency of ${cname(c[0])} is the ${listWords(c[2])}.`;
+  }
+  if ((m = s.match(/^what (?:language|languages) (?:is|are) (?:spoken|used) in (.+)$/) || s.match(/^(?:what is |what are )?(?:the )?(?:official )?(?:language|languages) of (.+)$/))) {
+    const c = findCountry(m[1], F);
+    if (c && c[3].length) return c[3].length > 1 ? `The official languages of ${cname(c[0])} are ${listWords(c[3])}.` : `The official language of ${cname(c[0])} is ${c[3][0]}.`;
+  }
+  if ((m = s.match(/^(?:which|what) continent is (.+?) in$/) || s.match(/^where is (.+)$/))) {
+    const c = findCountry(m[1], F);
+    if (c) return `${cname(c[0]).replace(/^t/, "T")} is in ${c[5] || c[4]}.`;
+  }
+  for (const [pats, ans] of F.facts) if (pats.some(p => new RegExp(p).test(s))) return ans;
+  return null;
+}
+
+// ---------------- My documents: the user's own files, searched on their device ----------------
+function splitPassages(name, text, size = 420) {
+  const paras = String(text).replace(/\r/g, "").split(/\n\s*\n+/).map(p => p.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const out = []; let cur = "";
+  for (const p of paras) {
+    if (p.length > size) {                      // long paragraph: cut at sentence ends
+      for (const sn of p.split(/(?<=[.!?])\s+/)) { if ((cur + " " + sn).length > size && cur) { out.push(cur); cur = ""; } cur = (cur + " " + sn).trim(); }
+    } else { if ((cur + "\n" + p).length > size && cur) { out.push(cur); cur = ""; } cur = cur ? cur + "\n" + p : p; }
+  }
+  if (cur) out.push(cur);
+  return out.map(t => ({ doc: name, text: t }));
+}
+class DocIndex {
+  constructor(passages) {
+    this.p = passages; this.df = new Map(); this.tf = [];
+    for (const x of passages) {
+      const c = new Map(); for (const t of kTokens(x.doc + " " + x.text)) c.set(t, (c.get(t) || 0) + 1);
+      this.tf.push(c); for (const t of c.keys()) this.df.set(t, (this.df.get(t) || 0) + 1);
+    }
+    this.avg = passages.reduce((a, x) => a + x.text.length, 0) / Math.max(1, passages.length);
+  }
+  search(q, k = 2) {
+    const N = this.p.length, terms = [...new Set(kTokens(q))]; if (!N || !terms.length) return [];
+    const res = this.p.map((x, i) => {
+      let s = 0, hit = 0;
+      for (const t of terms) {
+        const f = this.tf[i].get(t); if (!f) continue; hit++;
+        const idf = Math.log(1 + (N - this.df.get(t) + 0.5) / (this.df.get(t) + 0.5));
+        s += idf * f * 2.2 / (f + 1.2 * (0.25 + 0.75 * x.text.length / this.avg));
+      }
+      return { i, s, cover: hit / terms.length };
+    }).filter(r => r.s > 0).sort((a, b) => b.s - a.s).slice(0, k);
+    return res.map(r => ({ ...this.p[r.i], score: r.s, cover: r.cover }));
+  }
+}
+
+function contextOf(docs) { return docs.map(d => `${showTitle(d.title)}: ${d.text}`).join("\n"); }
+
+// Build prompt ids exactly like training: [USER] + " question" + "\n\nContext:\n..." + [ASSIST], context trimmed to fit.
+// history: earlier turns [[question, answer], ...], oldest first. Same layout as compass_v22.py:
+// [USER] q1 [ASSIST] a1 [EOT] ... [USER] q [context] [ASSIST], newest turns kept within `histLimit` tokens.
+function encodeHistory(tok, model, history, histLimit = 170) {
+  const sp = model.special; let out = [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    const [hq, ha] = history[i];
+    const turn = [sp["<|user|>"], ...tok.encode(" " + String(hq).trim()), sp["<|assistant|>"], ...tok.encode(" " + String(ha).trim()), sp["<|endoftext|>"]];
+    if (out.length + turn.length > histLimit) break;
+    out = turn.concat(out);
+  }
+  return out;
+}
+function buildPrompt(tok, model, question, context, maxNew = 160, history = null) {
+  const sp = model.special;
+  const h = history && history.length ? encodeHistory(tok, model, history) : [];
+  const q = tok.encode(" " + question.trim());
+  let c = context ? tok.encode("\n\nContext:\n" + context) : [];
+  const budget = model.cfg.block_size - maxNew - 2 - q.length - h.length;
+  if (c.length > budget) c = c.slice(0, Math.max(0, budget));
+  return [...h, sp["<|user|>"], ...q, ...c, sp["<|assistant|>"]];
+}
+
+// ---------------- Exact answers: dictionary questions and maths ----------------
+function defineTarget(q) {
+  const s = q.trim().replace(/[?.!]+$/, "").trim();
+  const pats = [
+    /^what\s+(?:does|do)\s+(?:the\s+word\s+)?["'“]?([a-z][a-z\- ']{0,40}?)["'”]?\s+mean$/i,
+    /^what\s+is\s+the\s+meaning\s+of\s+(?:the\s+word\s+)?["'“]?([a-z][a-z\- ']{0,40}?)["'”]?$/i,
+    /^(?:define|definition\s+of|meaning\s+of)\s+(?:the\s+word\s+)?["'“]?([a-z][a-z\- ']{0,40}?)["'”]?$/i,
+    /^["'“]?([a-z][a-z\-']{0,30})["'”]?\s+meaning$/i,
+  ];
+  for (const p of pats) { const m = s.match(p); if (m) return m[1].trim(); }
+  return null;
+}
+function formatDefinition(word, senses) {
+  const W = word.charAt(0).toUpperCase() + word.slice(1);
+  return senses.map((s, i) => `${senses.length > 1 ? (i + 1) + ". " : ""}${W} (${s[0]}): ${s[1]}.` + (s[2] ? ` For example: "${s[2]}"` : "")).join("\n");
+}
+
+// ---------------- Tools (agents): exact answers that a small model shouldn't guess ----------------
+const UNITS = {
+  length: { m: 1, meter: 1, metre: 1, km: 1000, kilometer: 1000, kilometre: 1000, cm: 0.01, centimeter: 0.01, centimetre: 0.01, mm: 0.001, millimeter: 0.001, mile: 1609.344, mi: 1609.344, ft: 0.3048, foot: 0.3048, feet: 0.3048, inch: 0.0254, in: 0.0254, yard: 0.9144, yd: 0.9144 },
+  mass: { kg: 1, kilogram: 1, g: 0.001, gram: 0.001, mg: 1e-6, milligram: 1e-6, lb: 0.45359237, pound: 0.45359237, oz: 0.028349523125, ounce: 0.028349523125, tonne: 1000, ton: 1000, quintal: 100 },
+  volume: { l: 1, liter: 1, litre: 1, ml: 0.001, milliliter: 0.001, millilitre: 0.001, gallon: 3.785411784, "cubic meter": 1000, "cubic metre": 1000, cup: 0.2365882365 },
+  area: { "sq m": 1, "square meter": 1, "square metre": 1, sqm: 1, "sq ft": 0.09290304, "square foot": 0.09290304, "square feet": 0.09290304, sqft: 0.09290304, "sq yd": 0.83612736, "square yard": 0.83612736, gaj: 0.83612736, acre: 4046.8564224, hectare: 10000, ha: 10000, guntha: 101.17141056, cent: 40.468564224, "sq km": 1e6, "square kilometer": 1e6, "square kilometre": 1e6 },
+  speed: { "km/h": 1, kmph: 1, kph: 1, mph: 1.609344, "m/s": 3.6 },
+  time: { second: 1, sec: 1, minute: 60, min: 60, hour: 3600, hr: 3600, day: 86400, week: 604800 },
+};
+const UNIT_ALIASES = Object.entries(UNITS).flatMap(([kind, m]) => Object.keys(m).map(u => [u, kind]))
+  .sort((a, b) => b[0].length - a[0].length);
+function findUnit(s) {
+  s = s.trim().toLowerCase().replace(/\.$/, "").replace(/^(a|an|one)\s+/, "");
+  for (const t of ["celsius", "centigrade", "c", "°c", "fahrenheit", "f", "°f", "kelvin", "k"]) if (s === t || s === t + "s") return ["temp", t.replace("°", "").charAt(0)];
+  for (const [u, kind] of UNIT_ALIASES) { const re = new RegExp("^" + u.replace(/[/]/g, "\\/") + "(e?s)?$"); if (re.test(s)) return [kind, u]; }
+  return null;
+}
+function fmtNum(v) {
+  if (Math.abs(v) >= 1000) return (+v.toFixed(2)).toLocaleString("en-IN");
+  if (Math.abs(v) >= 1) return (+v.toFixed(4)).toString();
+  return (+v.toPrecision(4)).toString();
+}
+function convertUnits(q) {
+  const s = q.toLowerCase().replace(/,(?=\d{3})/g, "").replace(/[?]/g, "").trim();
+  let m = s.match(/^(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*([a-z°/ .]+?)\s+(?:to|in|into|=)\s+([a-z°/ .]+)$/) ||
+          s.match(/^how many\s+([a-z°/ .]+?)\s+(?:are\s+)?(?:there\s+)?in\s+(?:an?\s+|one\s+)?(-?\d+(?:\.\d+)?)?\s*([a-z°/ .]+)$/);
+  if (!m) return null;
+  let val, from, to;
+  if (s.startsWith("how many")) { to = m[1]; val = m[2] ? +m[2] : 1; from = m[3]; } else { val = +m[1]; from = m[2]; to = m[3]; }
+  const a = findUnit(from), b = findUnit(to);
+  if (!a || !b || a[0] !== b[0]) return null;
+  let out;
+  if (a[0] === "temp") {
+    const toC = { c: x => x, f: x => (x - 32) * 5 / 9, k: x => x - 273.15 }[a[1]](val);
+    out = { c: toC, f: toC * 9 / 5 + 32, k: toC + 273.15 }[b[1]];
+    const name = { c: "°C", f: "°F", k: "K" };
+    return `${fmtNum(val)} ${name[a[1]]} = ${fmtNum(out)} ${name[b[1]]}`;
+  }
+  out = val * UNITS[a[0]][a[1]] / UNITS[b[0]][b[1]];
+  return `${fmtNum(val)} ${from.trim()} = ${fmtNum(out)} ${to.trim()}`;
+}
+// Indian amounts: "50 lakh", "1.2 crore", "25k"
+function parseAmount(s) {
+  const m = String(s).toLowerCase().replace(/,/g, "").replace(/(rs\.?|₹|inr)\s*/g, "").match(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|l|crores?|cr|k|thousand|million|m)?\b/);
+  if (!m) return null;
+  const mult = { lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, l: 1e5, crore: 1e7, crores: 1e7, cr: 1e7, k: 1e3, thousand: 1e3, million: 1e6, m: 1e6 }[m[2]] || 1;
+  return +m[1] * mult;
+}
+const inr = v => "₹" + Math.round(v).toLocaleString("en-IN");
+function emiAnswer(q) {
+  const s = q.toLowerCase().replace(/,/g, "");
+  if (!/\bemi\b|\bmonthly (instal?ment|payment)\b/.test(s)) return null;
+  const P = parseAmount((s.match(/(?:rs\.?|₹|inr)?\s*\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|crores?|cr|k|thousand|million)?(?=\s*(?:loan|at|for|@|rupees|\b))/) || [""])[0]);
+  const r = (s.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)/) || [])[1];
+  const yrs = (s.match(/(\d+(?:\.\d+)?)\s*(?:years?|yrs?)\b/) || [])[1], mos = (s.match(/(\d+)\s*months?\b/) || [])[1];
+  if (!P || !r || !(yrs || mos)) return null;
+  const n = yrs ? Math.round(+yrs * 12) : +mos, i = +r / 1200;
+  const emi = i ? P * i * Math.pow(1 + i, n) / (Math.pow(1 + i, n) - 1) : P / n;
+  return `EMI for a loan of ${inr(P)} at ${r}% a year for ${yrs ? yrs + " years" : n + " months"} (${n} months):\n` +
+    `• Monthly EMI: ${inr(emi)}\n• Total paid: ${inr(emi * n)}\n• Total interest: ${inr(emi * n - P)}\n` +
+    `Formula: EMI = P·r·(1+r)ⁿ / ((1+r)ⁿ − 1), with r = yearly rate ÷ 12. Banks may add fees, so check the lender's own figure.`;
+}
+function percentAnswer(q) {
+  const s = q.toLowerCase().replace(/,/g, "").replace(/[?]/g, "");
+  let m = s.match(/(\d+(?:\.\d+)?)\s*%\s*gst\s*(?:on|for)\s*(?:rs\.?|₹)?\s*(\d+(?:\.\d+)?\s*(?:lakhs?|crores?|k)?)/);
+  if (m) { const base = parseAmount(m[2]), g = base * m[1] / 100; return `${m[1]}% GST on ${inr(base)} = ${inr(g)} tax, so the total is ${inr(base + g)} (CGST ${inr(g / 2)} + SGST ${inr(g / 2)} within a state).`; }
+  m = s.match(/(?:percent(?:age)?\s+)?(increase|decrease|change)\s+from\s+(\d+(?:\.\d+)?)\s+to\s+(\d+(?:\.\d+)?)/);
+  if (m) { const a = +m[2], b = +m[3]; if (!a) return null; const p = (b - a) / a * 100; return `From ${fmtNum(a)} to ${fmtNum(b)} is a ${p >= 0 ? "rise" : "fall"} of ${fmtNum(Math.abs(p))}% (${fmtNum(b - a)} ÷ ${fmtNum(a)} × 100).`; }
+  m = s.match(/(simple|compound) interest\b.*?(?:on|for)?\s*(?:rs\.?|₹)?\s*(\d+(?:\.\d+)?\s*(?:lakhs?|crores?|k)?)\s*(?:at|@)\s*(\d+(?:\.\d+)?)\s*%.*?(\d+(?:\.\d+)?)\s*years?/);
+  if (m) { const P = parseAmount(m[2]), r = +m[3], t = +m[4];
+    if (m[1] === "simple") { const si = P * r * t / 100; return `Simple interest on ${inr(P)} at ${r}% for ${t} years = ${inr(si)} (P × R × T ÷ 100). Total: ${inr(P + si)}.`; }
+    const A = P * Math.pow(1 + r / 100, t); return `Compound interest on ${inr(P)} at ${r}% a year for ${t} years, compounded yearly = ${inr(A - P)}. Total: ${inr(A)} (P × (1 + R/100)ᵀ).`; }
+  return null;
+}
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+function parseDate(s, now) {
+  s = s.toLowerCase().trim().replace(/(\d)(st|nd|rd|th)\b/g, "$1").replace(/,/g, "");
+  if (/^today$/.test(s)) return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (/^tomorrow$/.test(s)) return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  if (/^christmas$/.test(s)) return new Date(now.getFullYear() + (now.getMonth() === 11 && now.getDate() > 25 ? 1 : 0), 11, 25);
+  if (/^new year'?s?( day)?$/.test(s)) return new Date(now.getFullYear() + 1, 0, 1);
+  let m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/); if (m) return new Date(+m[3], +m[2] - 1, +m[1]);   // dd/mm/yyyy (India)
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = s.match(/^(\d{1,2})\s+([a-z]+)\s*(\d{4})?$/) || s.match(/^([a-z]+)\s+(\d{1,2})\s*(\d{4})?$/);
+  if (m) { let d, mon, y; if (/^\d/.test(m[1])) { d = +m[1]; mon = m[2]; } else { mon = m[1]; d = +m[2]; } y = m[3] ? +m[3] : null;
+    const mi = MONTHS.findIndex(x => x.startsWith(mon.slice(0, 3))); if (mi < 0 || !d) return null;
+    if (y == null) { y = now.getFullYear(); const t = new Date(y, mi, d); if (t < new Date(now.getFullYear(), now.getMonth(), now.getDate())) y++; }
+    return new Date(y, mi, d); }
+  return null;
+}
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const fmtDate = d => `${d.getDate()} ${MONTHS[d.getMonth()][0].toUpperCase() + MONTHS[d.getMonth()].slice(1)} ${d.getFullYear()} (${DAYS[d.getDay()]})`;
+function dateAnswer(q, now = new Date()) {
+  const s = q.toLowerCase().replace(/[?]/g, "").trim();
+  const day = 86400000, today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let m = s.match(/how many days (?:are )?(?:left )?(?:until|till|to|before)\s+(.+)$/);
+  if (m) { const d = parseDate(m[1], now); if (!d) return null; const n = Math.round((d - today) / day); return `${n} day${n === 1 ? "" : "s"} from today until ${fmtDate(d)}.`; }
+  m = s.match(/(?:how many )?days between\s+(.+?)\s+and\s+(.+)$/);
+  if (m) { const a = parseDate(m[1], now), b = parseDate(m[2], now); if (!a || !b) return null; const n = Math.abs(Math.round((b - a) / day)); return `There are ${n} days between ${fmtDate(a)} and ${fmtDate(b)}.`; }
+  m = s.match(/what day (?:of the week )?(?:is|was|will be)\s+(.+)$/);
+  if (m) { const d = parseDate(m[1], now); if (!d) return null; const verb = d < today ? "was" : d > today ? "will be" : "is"; return `${fmtDate(d).replace(/ \((\w+)\)$/, "")} ${verb} a ${DAYS[d.getDay()]}.`; }
+  m = s.match(/(?:what(?:'s| is| will be)? the )?date (?:after|in)\s+(\d+)\s+(days?|weeks?|months?)(?: from (?:today|now))?$/) || s.match(/^(\d+)\s+(days?|weeks?|months?) from (?:today|now)$/);
+  if (m) { const n = +m[1]; const d = new Date(today); if (/month/.test(m[2])) d.setMonth(d.getMonth() + n); else d.setDate(d.getDate() + n * (/week/.test(m[2]) ? 7 : 1)); return `${n} ${m[2]} from today is ${fmtDate(d)}.`; }
+  m = s.match(/how old (?:is|am|would be) (?:someone|a person|i|he|she|they)?\s*(?:if )?(?:i was |he was |she was )?born (?:on|in)\s+(.+)$/) || s.match(/^age (?:of someone )?born (?:on|in)\s+(.+)$/);
+  if (m) { const b = parseDate(m[1], now) || (/^\d{4}$/.test(m[1].trim()) ? new Date(+m[1], 0, 1) : null); if (!b || b > today) return null;
+    let y = today.getFullYear() - b.getFullYear(); if (today < new Date(today.getFullYear(), b.getMonth(), b.getDate())) y--;
+    return /^\d{4}$/.test(m[1].trim()) ? `Someone born in ${m[1].trim()} is ${y} or ${y + 1} this year, depending on their birthday.` : `Someone born on ${fmtDate(b)} is ${y} years old today.`; }
+  return null;
+}
+// tool router: returns { text, tool } or null
+function useTool(q, now) {
+  let t;
+  if ((t = emiAnswer(q))) return { text: t, tool: "EMI calculator" };
+  if ((t = percentAnswer(q))) return { text: t, tool: "Percent & interest calculator" };
+  if ((t = dateAnswer(q, now))) return { text: t, tool: "Date calculator" };
+  if ((t = convertUnits(q))) return { text: t, tool: "Unit converter" };
+  return null;
+}
+
+function mathAnswer(q) {
+  let s = q.toLowerCase().trim().replace(/[?!]+$/, "").replace(/,(?=\d{3})/g, "");
+  s = s.replace(/^(what\s+is|what's|whats|calculate|compute|how\s+much\s+is|solve|evaluate)\s+/, "").replace(/^the\s+/, "").replace(/\s*=\s*$/, "")
+       .replace(/\bsqrt\s*\(?\s*(\d+(?:\.\d+)?)\s*\)?/g, "square root of $1");
+  const pct = s.match(/^(\d+(?:\.\d+)?)\s*(?:%|percent)\s+of\s+(\d+(?:\.\d+)?)$/);
+  let expr;
+  if (pct) expr = `(${pct[1]}/100)*${pct[2]}`;
+  else {
+    expr = s.replace(/square\s+root\s+of\s+(\d+(?:\.\d+)?)/g, "Math.sqrt($1)").replace(/√\s*(\d+(?:\.\d+)?)/g, "Math.sqrt($1)")
+      .replace(/(\d+(?:\.\d+)?)\s+squared/g, "($1**2)").replace(/(\d+(?:\.\d+)?)\s+cubed/g, "($1**3)")
+      .replace(/\bplus\b/g, "+").replace(/\bminus\b/g, "-").replace(/\b(?:times|multiplied\s+by|into)\b/g, "*")
+      .replace(/\bdivided\s+by\b/g, "/").replace(/[×x](?=\s*[\d(])/g, "*").replace(/÷/g, "/").replace(/\^/g, "**")
+      .replace(/\bmod(?:ulo)?\b/g, "%");
+  }
+  const check = expr.replace(/Math\.sqrt/g, "");
+  if (!/\d/.test(check) || !/^[\d\s+\-*/%().]+$/.test(check) || !/[+\-*/%]|Math\.sqrt|\*\*/.test(expr)) return null;
+  let v;
+  try { v = Function(`"use strict"; return (${expr});`)(); } catch { return null; }
+  if (typeof v !== "number" || !isFinite(v)) return null;
+  const out = Number.isInteger(v) ? v.toLocaleString("en-IN") : (+v.toPrecision(10)).toString();
+  const shown = expr.replace(/Math\.sqrt\(([^)]+)\)/g, "√$1").replace(/\*\*/g, "^").replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\s+/g, " ").trim();
+  return `${pct ? `${pct[1]}% of ${pct[2]}` : shown} = ${out}`;
+}
+
+/* ---------- Everyday tools: word problems, writing, rewriting (website v3.2) ----------
+   Exact jobs a small model gets wrong: each one is worked out by code and labelled with the tool that did it. */
+const money = v => "₹" + fmtNum(Math.round(v * 100) / 100);
+const n2 = v => fmtNum(Math.round(v * 100) / 100);
+function nums(s) { return (s.match(/\d+(?:\.\d+)?/g) || []).map(Number); }
+const WORDNUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20 };
+function wpClean(q) {
+  return q.toLowerCase().replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b(?=\s+(?:friends|people|persons|members|kids|children|students|partners|of us|kg|litres?|hours?|days?|weeks?|months?|years?|pens?|items?))/g, w => WORDNUM[w]).replace(/\b(a|one) dozen\b/g, "12").replace(/(\d+) dozens?\b/g, (x, k) => String(12 * k)).replace(/(\d),(?=\d)/g, "$1").replace(/\brs\.?\s*(?=\d)|\binr\s*(?=\d)/g, "₹").replace(/[?!]+\s*$/, "").replace(/\s+/g, " ").trim();
+}
+const AMT = "₹?\\s*(\\d+(?:\\.\\d+)?)\\s*(lakhs?|lacs?|crores?|k|thousand)?";
+function amt(num, unit) { return parseAmount(num + (unit ? " " + unit : "")); }
+function clock(h, m, ap) { h = +h % 12 + (ap === "pm" ? 12 : 0); return h * 60 + +m; }
+function showClock(t) { t = ((t % 1440) + 1440) % 1440; const h = Math.floor(t / 60), m = t % 60; return `${(h + 11) % 12 + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; }
+
+function wordProblem(q) {
+  const s = wpClean(q);
+  if (!/\d/.test(s)) return null;
+  let m;
+  // starts at 9:20 am and lasts / takes / runs for 3 hours 50 minutes
+  if ((m = s.match(/(\d{1,2})[:.](\d{2})\s*(am|pm)\b.*?(?:lasts?|takes?|runs?(?: for)?|for|duration of|journey takes)\s*(?:for\s*)?(?:(\d+)\s*(?:hours?|hrs?|h))?\s*(?:and\s*)?(?:(\d+)\s*(?:minutes?|mins?))?/)) && (m[4] || m[5])) {
+    const st = clock(m[1], m[2], m[3]), d = (+m[4] || 0) * 60 + (+m[5] || 0);
+    return `Add the time: ${showClock(st)} + ${m[4] ? m[4] + " h " : ""}${m[5] ? m[5] + " min" : ""} = ${showClock(st + d)}. It ends at ${showClock(st + d)}.`.replace(" h =", " h =");
+  }
+  // share ₹90000 in the ratio 2:3
+  if ((m = s.match(new RegExp(AMT + "[^\\d]*?ratio (?:of )?(\\d+)\\s*:\\s*(\\d+)(?:\\s*:\\s*(\\d+))?"))) || (m = s.match(new RegExp("ratio (?:of )?(\\d+)\\s*:\\s*(\\d+)(?:\\s*:\\s*(\\d+))?.*?" + AMT)))) {
+    let T, parts;
+    if (s.indexOf("ratio") > s.search(/\d/)) { T = amt(m[1], m[2]); parts = [m[3], m[4], m[5]].filter(Boolean).map(Number); }
+    else { parts = [m[1], m[2], m[3]].filter(Boolean).map(Number); T = amt(m[4], m[5]); }
+    const tot = parts.reduce((a, b) => a + b, 0), one = T / tot;
+    return `Total parts: ${parts.join(" + ")} = ${tot}. One part: ${money(T)} ÷ ${tot} = ${money(one)}. ` + parts.map((p, i) => `Share ${i + 1}: ${p} × ${money(one)} = ${money(p * one)}`).join("; ") + ".";
+  }
+  // bought for X and sold for Y -> profit / loss
+  if ((m = s.match(new RegExp("(?:buy|buys|bought|purchased?|cost price(?: is)?)\\D*?" + AMT + ".*?(?:sell|sells|sold|selling price(?: is)?)\\D*?" + AMT)))) {
+    const cp = amt(m[1], m[2]), sp = amt(m[3], m[4]), d = sp - cp;
+    if (!cp) return null;
+    return d >= 0 ? `Profit = selling price − cost price = ${money(sp)} − ${money(cp)} = ${money(d)}. As a percentage: ${n2(d)} ÷ ${n2(cp)} × 100 = ${n2(d / cp * 100)}%.`
+                  : `Loss = cost price − selling price = ${money(cp)} − ${money(sp)} = ${money(-d)}. As a percentage: ${n2(-d)} ÷ ${n2(cp)} × 100 = ${n2(-d / cp * 100)}%.`;
+  }
+  // from X to Y -> percentage change
+  if (/percent|%|increase|decrease|change|rise|fall|grow/.test(s) && (m = s.match(new RegExp("from " + AMT + " to " + AMT)))) {
+    const a = amt(m[1], m[2]), b = amt(m[3], m[4]); if (!a) return null; const p = (b - a) / a * 100;
+    return `Change: ${n2(b)} − ${n2(a)} = ${n2(b - a)}. Percentage change: ${n2(b - a)} ÷ ${n2(a)} × 100 = ${n2(p)}%. That is a ${n2(Math.abs(p))}% ${p >= 0 ? "increase" : "decrease"}.`;
+  }
+  // X% discount / X% off on price
+  if ((m = s.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)\s*(?:discount|off)/)) || (m = s.match(/discount of (\d+(?:\.\d+)?)\s*(?:%|percent)/))) {
+    const d = +m[1], rest = s.replace(m[0], " "), pm = rest.match(new RegExp(AMT));
+    if (pm) { const p = amt(pm[1], pm[2]), off = p * d / 100;
+      return `Discount: ${d}% of ${money(p)} = ${money(off)}. Final price: ${money(p)} − ${money(off)} = ${money(p - off)}.`; }
+  }
+  // earn X a month and save P% -> per year
+  if ((m = s.match(new RegExp("(?:earn|salary|income)\\D*?" + AMT + "\\s*(?:a|per|every) month.*?sav\\w*\\s*(\\d+(?:\\.\\d+)?)\\s*(?:%|percent)"))) && /year|annual/.test(s)) {
+    const inc = amt(m[1], m[2]), p = +m[3], mo = inc * p / 100;
+    return `Saving per month: ${p}% of ${money(inc)} = ${money(mo)}. In a year: ${money(mo)} × 12 = ${money(mo * 12)}.`;
+  }
+  // salary X, rent Y and food Z: how much is left
+  if (/\b(left|remaining|remain|balance|leftover|save after)\b/.test(s) && /\b(salary|income|earn|have|had|budget|got|pocket money)\b/.test(s)) {
+    const xs = [...s.matchAll(new RegExp(AMT, "g"))].map(x => amt(x[1], x[2])).filter(v => v > 0);
+    if (xs.length >= 2 && xs.length <= 10) { const left = xs[0] - xs.slice(1).reduce((a, b) => a + b, 0);
+      return `Subtract the spending from the total: ${money(xs[0])} − ${xs.slice(1).map(money).join(" − ")} = ${money(left)}. ${left >= 0 ? `${money(left)} is left.` : `That is ${money(-left)} more than you have.`}`; }
+  }
+  if ((m = s.match(new RegExp("(?:divide|distribute|split|share)\\s+" + AMT + "\\s*(?:equally\\s*)?(?:among|between|by|with)\\s*(\\d+)")))) {
+    const T = amt(m[1], m[2]), N = +m[3]; if (N) return `Divide the total by the number of people: ${money(T)} ÷ ${N} = ${money(T / N)}. Each gets ${money(T / N)}.`;
+  }
+  // split / shared equally between N
+  if ((m = s.match(new RegExp(AMT + ".*?(?:split|shared?|divided)\\s*(?:equally\\s*)?(?:between|among|by|with)\\s*(\\d+)"))) || (m = s.match(new RegExp("(\\d+)\\s*(?:friends|people|persons|members|of us|colleagues|roommates)\\s*(?:split|share|divide)\\D*?" + AMT)))) {
+    let T, N;
+    if (/^\d+\s*(?:friends|people|persons|members|of us|colleagues|roommates)/.test(m[0])) { N = +m[1]; T = amt(m[2], m[3]); }
+    else { T = amt(m[1], m[2]); N = +m[3]; }
+    if (!N) return null;
+    return `Divide the total by the number of people: ${money(T)} ÷ ${N} = ${money(T / N)}. Each person pays ${money(T / N)}.`;
+  }
+  // speed, distance and time
+  if ((m = s.match(/(\d+(?:\.\d+)?)\s*(?:km|kilometres?|kilometers?)\s*in\s*(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/))) {
+    const d = +m[1], t = +m[2]; return `Speed = distance ÷ time = ${n2(d)} ÷ ${n2(t)} = ${n2(d / t)} km/h.`;
+  }
+  if ((m = s.match(/(\d+(?:\.\d+)?)\s*(?:km\/h|kmph|km per hour)\s*for\s*(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)/))) {
+    const v = +m[1], t = +m[2]; return `Distance = speed × time = ${n2(v)} × ${n2(t)} = ${n2(v * t)} km.`;
+  }
+  if ((m = s.match(/(\d+(?:\.\d+)?)\s*(?:km|kilometres?)\s*at\s*(\d+(?:\.\d+)?)\s*(?:km\/h|kmph|km per hour)/))) {
+    const d = +m[1], v = +m[2], t = d / v, h = Math.floor(t), mn = Math.round((t - h) * 60);
+    return `Time = distance ÷ speed = ${n2(d)} ÷ ${n2(v)} = ${n2(t)} hours${mn ? ` (${h} h ${mn} min)` : ""}.`;
+  }
+  // average of a list
+  if (/\baverage\b|\bmean\b/.test(s)) {
+    const xs = nums(s.replace(/\b(in|of)\s+\d+\s+(tests?|exams?|subjects?|matches|games|days)\b/g, ""));
+    if (xs.length >= 2 && xs.length <= 30) { const sum = xs.reduce((a, b) => a + b, 0);
+      return `Add them: ${xs.join(" + ")} = ${n2(sum)}. Divide by how many there are (${xs.length}): ${n2(sum)} ÷ ${xs.length} = ${n2(sum / xs.length)}. The average is ${n2(sum / xs.length)}.`; }
+  }
+  // if 4 pens cost ₹60, what do 9 pens cost  (unitary method)
+  if ((m = s.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|litres?|liters?|metres?|meters?|dozens?|[a-z]+)?\\s*(?:of\\s+[a-z ]+?\\s*)?(?:costs?|is|are|for)\\s*₹\\s*(\\d+(?:\\.\\d+)?)\\s*(lakhs?|lacs?|crores?|k|thousand)?.*?(?:what|how much)\\D*?(\\d+(?:\\.\\d+)?)")))) {
+    const a = +m[1], c = amt(m[3], m[4]), b = +m[5];
+    if (a && b && a !== c) { const unit = c / a;
+      return `Price of one: ${money(c)} ÷ ${n2(a)} = ${money(unit)}. Price of ${n2(b)}: ${n2(b)} × ${money(unit)} = ${money(unit * b)}.`; }
+  }
+  // N items at ₹P each (+ paying with ₹M -> change)
+  if ((m = s.match(new RegExp("(\\d+)\\s+([a-z][a-z ]{1,30}?)\\s+(?:at|for|@|costing)\\s+" + AMT + "\\s*(?:each|per|a piece|apiece|every)")))) {
+    const c = +m[1], p = amt(m[3], m[4]), t = c * p;
+    const pay = s.match(new RegExp("(?:pays?|paid|gives?|gave|hands? over)\\s*(?:with\\s*)?(?:a\\s*)?" + AMT));
+    if (pay) { const g = amt(pay[1], pay[2]); return `Total cost: ${c} × ${money(p)} = ${money(t)}. Change: ${money(g)} − ${money(t)} = ${money(g - t)}.`; }
+    return `Multiply the price by the number: ${c} × ${money(p)} = ${money(t)}. The total cost is ${money(t)}.`;
+  }
+  if ((m = s.match(new RegExp("(?:one|each|1)\\s+[a-z ]*?costs?\\s+" + AMT + ".*?(\\d+)\\s+[a-z]")))) {
+    const p = amt(m[1], m[2]), c = +m[3]; return `Multiply the price by the number: ${c} × ${money(p)} = ${money(c * p)}.`;
+  }
+  // ₹850 per student, how much for 32 students
+  if ((m = s.match(new RegExp(AMT + "\\s*(?:per|each|a|for each|for one)\\s+([a-z]+).*?(?:for|of)\\s*(\\d+)\\s*(?:\\2|[a-z]+)")))) {
+    const p = amt(m[1], m[2]), c = +m[4]; return `Multiply the price by the number: ${c} × ${money(p)} = ${money(c * p)}.`;
+  }
+  // N a day -> in a week / month / year
+  if ((m = s.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*[a-z ]*?(?:a|per|every|each) (day|week|month).*?(?:in|per|a|for) (?:a |one )?(week|month|year)")))) {
+    const x = +m[1], per = { "day-week": 7, "day-month": 30, "day-year": 365, "week-year": 52, "month-year": 12, "week-month": 4 }[m[2] + "-" + m[3]];
+    if (per) return `${n2(x)} × ${per} (${m[2]}s in a ${m[3]}${m[2] === "day" && m[3] === "month" ? ", taking 30 days" : ""}) = ${n2(x * per)}.`;
+  }
+  return null;
+}
+
+/* ---- writing: emails, messages, notes, built from the request itself ---- */
+const RECIP = { "my manager": "Manager", "my boss": "Manager", "my team lead": "Team Lead", "my team": "Team", "hr": "HR Team", "the hr team": "HR Team", "my landlord": "Sir/Madam",
+  "my teacher": "Teacher", "my professor": "Professor", "a customer": "Customer", "my client": "Client", "a client": "Client", "a supplier": "Sir/Madam", "my neighbour": "Neighbour", "my neighbor": "Neighbour",
+  "my colleague": "[Name]", "a friend": "[Name]", "my friend": "[Name]", "my cousins": "everyone", "my friends": "everyone", "my family": "everyone", "an interviewer": "[Name]", "the interviewer": "[Name]", "my team lead": "Team Lead" };
+function youify(t) {
+  return t.replace(/\b(their|his|her)\b/g, "your").replace(/\b(them|him)\b/g, "you").replace(/\bthey are\b/g, "you are").replace(/\bthey\b/g, "you")
+          .replace(/\bme\b/g, "me").replace(/\bmy\b/g, "my").trim();
+}
+function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+function dot(t) { return /[.!?]$/.test(t) ? t : t + "."; }
+function writeTask(q) {
+  const s = q.trim().replace(/[.?!]+$/, "").replace(/\s+/g, " ");
+  const m = s.match(/^(?:please\s+)?(?:can you\s+|could you\s+|help me\s+)?(?:write|draft|compose|prepare|create|send)\s+(?:me\s+)?(?:an?\s+|the\s+)?(short\s+|quick\s+|polite\s+|formal\s+|professional\s+|small\s+)*(thank[- ]you\s+)?(email|e-mail|mail|message|whatsapp message|text|sms|note|letter|reminder|reply|invitation|wish|apology(?: message| email)?)\b(.*)$/i);
+  if (!m) return null;
+  const kindRaw = m[3].toLowerCase(), thanks = !!m[2];
+  const isEmail = /email|e-mail|mail|letter/.test(kindRaw);
+  let rest = m[4].trim(), to = "";
+  const tm = rest.match(/^(?:to|for)\s+((?:my|a|an|the|our)\s+[a-z]+(?:\s+(?:lead|manager|team|owner))?|hr|[A-Z][a-z]+)\b\s*/i);
+  if (tm) { to = tm[1]; rest = rest.slice(tm[0].length).trim(); }
+  if (!to) { const im = rest.match(/^(?:asking|telling|informing|letting|thanking|reminding|inviting|wishing|congratulating|saying sorry to|apologi[sz]ing to)\s+((?:my|a|an|the|our)\s+[a-z]+(?:\s+lead)?|hr)\b/i); if (im && !/^(?:a|an|the)\s+(?:day|price|quote|happy|very|new)\b/i.test(im[1])) to = im[1]; }
+  const name = RECIP[to.toLowerCase()] || (to && /^[A-Z]/.test(to) && !/^(my|a|an|the|our)\b/i.test(to) ? to : "[Name]");
+  let body = "", subject = "";
+  let r = rest.replace(/^(that|which|and)\s+/i, "");
+  let k;
+  if (thanks || /^thanking\b/i.test(r) || /^thank/i.test(kindRaw)) {
+    r = r.replace(/^thanking\s+(?:(?:my|a|an|the)\s+[a-z]+\s+)?/i, "").replace(/^(?:for|after)\s+/i, "");
+    const what = r ? youify(r.replace(/^an?\s+/i, "the ")) : "";
+    body = what ? `Thank you so much for ${/^the /.test(what) ? "your time and help with " + what : what}. I really appreciate it.` : "Thank you so much for everything you have done for me. I really appreciate your help and support.";
+    subject = "Thank you";
+  } else if ((k = r.match(/^(?:asking|requesting)\s+(?:(?:my|a|an|the|our)\s+[a-z]+\s+|hr\s+|them\s+|him\s+|her\s+)?(to|for|about|if|whether)\s+(.+)$/i))) {
+    const what = k[2];
+    if (k[1].toLowerCase() === "to") {
+      const selfAct = !tm && !/(?:my|a|an|the|our)\s+[a-z]+\s+to/i.test(rest) || /^(work|take|leave|go|come|join|have|get|start|finish|attend|use|be)\b/i.test(what);
+      body = selfAct ? `I would like to request permission to ${what}. I will make sure my work is up to date and that I am reachable if anything urgent comes up.` : `Could you please ${what}? Please let me know when it would be convenient.`;
+      subject = selfAct ? "Request: " + what : cap(what);
+    } else if (k[1].toLowerCase() === "for") {
+      body = `I am writing to request ${what}. Please let me know if you need any details from me.`; subject = "Request for " + what;
+    } else { body = `I wanted to ask ${k[1].toLowerCase()} ${what}. Could you please help me with this?`; subject = "Question about " + what.replace(/^(?:my|the)\s+/i, ""); }
+  } else if ((k = r.match(/^(?:telling|informing|letting)\s+(?:(?:my|a|an|the|our)\s+[a-z]+\s+(?:know\s+)?|them\s+(?:know\s+)?|him\s+|her\s+|hr\s+)?(?:know\s+)?(?:that\s+)?(.+)$/i)) ||
+             (k = r.match(/^(?:saying|to say)\s+(?:that\s+)?(?!sorry)(.+)$/i))) {
+    const what = youify(k[1]);
+    body = `I wanted to let you know that ${dot(what)}` + (/delay|late|cancel|postpone|not be able|won'?t/i.test(what) ? " I'm sorry for any inconvenience this may cause." : "");
+    subject = cap(what.replace(/\.$/, "")).slice(0, 70);
+  } else if ((k = r.match(/^(?:saying\s+)?(?:sorry|apologi[sz]ing)\s+(?:for\s+)?(.+)$/i)) || /apology/.test(kindRaw)) {
+    const what = youify((k ? k[1] : r.replace(/^(?:to\s+[a-z ]+?\s+)?for\s+/i, "")).replace(/^for\s+/i, ""));
+    body = `I'm really sorry for ${dot(what || "the trouble")} It wasn't my intention, and I'll make sure it doesn't happen again.`;
+    subject = "Apology";
+  } else if ((k = r.match(/^(?:wishing|to wish)\s+(?:(?:my|a|an|the|our)\s+[a-z]+\s+|them\s+|him\s+|her\s+)?(?:an?\s+)?(.+)$/i)) || /\bwish/.test(kindRaw)) {
+    const what = k ? k[1] : "all the best";
+    body = /birthday/i.test(what) ? "Wishing you a very happy birthday! 🎉 Hope your day is full of joy, and that the year ahead brings you great health and success." : `Wishing you ${what}! All the very best.`;
+    subject = cap(what);
+  } else if ((k = r.match(/^(?:congratulating|to congratulate)\s+(?:(?:my|a|an|the|our)\s+[a-z]+\s+|them\s+|him\s+|her\s+)?(?:on\s+|for\s+)?(.+)$/i))) {
+    const what = youify(k[1]);
+    body = `Congratulations on ${dot(what)} 🎉 You really deserve it. Wishing you all the best for what comes next!`;
+    subject = "Congratulations";
+  } else if ((k = r.match(/^(?:inviting|to invite)\s+(?:(?:my|a|an|the|our)\s+[a-z]+\s+|them\s+)?(.+)$/i)) || /invitation/.test(kindRaw)) {
+    const what = (k ? k[1] : r).replace(/^to\s+/i, "");
+    body = `You're invited to ${dot(what)} It would be lovely to have you there. Please let me know if you can make it.`;
+    subject = "Invitation: " + what;
+  } else if ((k = r.match(/^(?:reminding\s+(?:(?:my|a|an|the)\s+[a-z]+\s+|them\s+)?)?(?:about|of|regarding|for)\s+(.+)$/i)) || /reminder/.test(kindRaw)) {
+    const what = youify((k ? k[1] : r).replace(/^(?:to\s+[a-z ]+?\s+)?(?:about|of|regarding)\s+/i, ""));
+    body = /reminder/.test(kindRaw) || /^remind/i.test(r) ? `This is a gentle reminder about ${dot(what)} Please let me know if you have any questions.` : `I am writing about ${dot(what)} Please let me know your thoughts.`;
+    subject = /reminder/.test(kindRaw) ? "Reminder: " + what : cap(what);
+  } else return null;
+  subject = subject.replace(/\.$/, "");
+  if (isEmail) return `Subject: ${cap(subject)}\n\nDear ${name},\n\n${body}\n\nThank you,\n[Your name]`;
+  return `Hi ${name === "[Name]" ? "" : name + ""}${name === "[Name]" ? "there" : ""},\n\n${body}\n\n[Your name]`.replace("Hi Team,", "Hi team,");
+}
+
+/* ---- rewriting: more polite, or shorter ---- */
+const SHORTEN = [[/\bi am writing (this email )?(in order )?to (inform|let) you (know )?that\s+/gi, ""], [/\bwe would like to (inform you|let you know) that\s+/gi, ""],
+  [/\bplease be informed that\s+/gi, ""], [/\bdue to the fact that\b/gi, "because"], [/\bin order to\b/gi, "to"], [/\bat this point in time\b/gi, "now"],
+  [/\bin the event that\b/gi, "if"], [/\bhas been received by us\b/gi, "has been received"], [/\bis currently being\b/gi, "is being"], [/\bat the present time\b/gi, "now"],
+  [/\beach and every\b/gi, "every"], [/\bin spite of the fact that\b/gi, "although"], [/\bfor the purpose of\b/gi, "for"], [/\bwith regard to\b/gi, "about"],
+  [/\bto a later date\b/gi, ""], [/\buntil a later date\b/gi, ""], [/\bplease do not hesitate to\b/gi, "please"], [/\bget in touch with\b/gi, "contact"],
+  [/\bmade the decision to\b/gi, "decided to"], [/\bthe reason why (.+?) is because\b/gi, "$1 because"], [/\bvery\s+/gi, ""], [/\breally\s+/gi, ""], [/\s{2,}/g, " "]];
+function rewriteTask(q) {
+  const m = q.trim().match(/^(?:please\s+)?(?:make (?:this|it)|rewrite (?:this|it)|say (?:this|it)|rephrase (?:this|it)|reword (?:this|it))\s*(?:in an?\s+)?(more polite|politely|nicer|nicely|in a nicer way|in a polite way|shorter|short|in fewer words|more professional|formal|more formal)\s*(?:way)?\s*[:\-–]\s*["“']?(.+?)["”']?\s*$/i) ||
+            q.trim().match(/^(?:please\s+)?(shorten|summari[sz]e)(?: this| it)?(?: sentence)?(?: in one (?:short )?sentence)?\s*[:\-–]\s*["“']?(.+?)["”']?\s*$/i);
+  if (!m) return null;
+  const how = m[1].toLowerCase(), text = m[2].trim();
+  if (/short|fewer|shorten|summar/.test(how)) {
+    let t = text; for (const [re, to] of SHORTEN) t = t.replace(re, to);
+    t = cap(t.trim()).replace(/\s+([.,])/g, "$1");
+    return t.length < text.length ? t : null;
+  }
+  let t = text.replace(/[.!]+$/, "");
+  let w;
+  if ((w = t.match(/^(?:don'?t|do not|never)\s+(.+)$/i))) { const v = w[1].replace(/\bagain\b/i, "").trim();
+    if (/^be late\b/i.test(v)) return "Could you please be on time from now on? Thank you for understanding.";
+    if (/^call\b/i.test(v)) return `Could you please avoid ${v.replace(/^call/i, "calling")}? Thank you for understanding.`;
+    return `Could you please try not to ${v}? Thank you for understanding.`; }
+  if ((w = t.match(/^(?:why (?:haven'?t|didn'?t) you|you didn'?t|you haven'?t)\s+(.+)$/i))) return `I just wanted to check whether you had a chance to ${w[1]}.`;
+  if ((w = t.match(/^(?:i want|i need|give me)\s+(.+)$/i))) return `Could I please have ${w[1].replace(/^to\s+/i, "")}? Thank you.`;
+  if ((w = t.match(/^(?:you must|you have to|you need to)\s+(.+)$/i))) return `Could you please ${w[1]}? Thank you.`;
+  if (/^[a-z]+\b/i.test(t) && !/^(i|we|you|he|she|they|it|this|that|the|my|your|our)\b/i.test(t)) return `Could you please ${t.charAt(0).toLowerCase() + t.slice(1).replace(/\bnow\b/i, "when you get a chance").replace(/\btoday\b/i, "today, if possible")}? Thank you.`;
+  if (/\b(wrong|mistake|bad|useless|stupid|terrible|careless|incorrect)\b/i.test(t)) return "I think there might be a mistake here. Could we take another look at it together?";
+  if (/\b(late|slow|delayed)\b/i.test(t)) return "I noticed this is running a little late. Is there anything I can do to help move it along?";
+  return null;
+}
+
+/* ---- how-to guides: hand-written steps, matched on the question's key words ---- */
+function howTo(q, F) {
+  if (!F || !F.howto) return null;
+  const s = q.toLowerCase();
+  if (!/^\s*(how (do|can|should) (i|we)\b|how to|what are the steps|steps to|tips (for|to)|ways to|best way to)/.test(s)) return null;
+  const want = new Set(kTokens(s).filter(w => !["make", "step", "way", "best", "tip", "use", "get", "do", "start"].includes(w)));
+  let best = null, bs = 0;
+  for (const g of F.howto) {
+    const keys = kTokens(g.title + " " + (g.keys || ""));
+    const have = new Set(keys); let hit = 0; for (const w of want) if (have.has(w)) hit++;
+    const sc = hit / Math.max(1, want.size);
+    if (sc > bs) { bs = sc; best = g; }
+  }
+  if (!best || bs < 0.6) return null;
+  return `Here's how to ${best.title}:\n` + best.steps.map((x, i) => `${i + 1}. ${x}`).join("\n") + (best.note ? "\n\n" + best.note : "");
+}
+function everydayTool(q, F) {
+  let t;
+  if ((t = wordProblem(q))) return { text: t, tool: "Word-problem solver" };
+  if ((t = rewriteTask(q))) return { text: t, tool: "Rewriter" };
+  if ((t = writeTask(q))) return { text: t + "\n\n(Edit the names and details in [brackets] before sending.)", tool: "Writing helper" };
+  if ((t = howTo(q, F))) return { text: t, tool: "How-to guide" };
+  return null;
+}
+
+if (typeof module !== "undefined") module.exports = { useTool, everydayTool, wordProblem, writeTask, rewriteTask, howTo, convertUnits, emiAnswer, percentAnswer, dateAnswer, parseAmount, garbled, cleanText, isDisambig, extractAnswer, support, tidyAnswer, cannedReply, splitPassages, DocIndex, isFollowUp, resolveRef, normQ, topicOf, aliasTitle, quickFact, normTitle, Tokenizer, Model, sample, answerStream, answerStreamIds, Knowledge, kTokens, fnv1a, showTitle, contextOf, encodeHistory, buildPrompt, defineTarget, formatDefinition, mathAnswer };
+</script>
+<script>
+/* ---------- Model worker ---------- */
+let MODEL_BASE = null;
+try { if (/^https?:$/.test(location.protocol)) MODEL_BASE = new URL("model/", location.href).href; } catch {}
+const workerSrc = document.getElementById("engine").textContent +
+  "\nconst BASE = " + JSON.stringify(MODEL_BASE) + ";" + `
+let model, tok, stopFlag = false, K = null, HIST = false, FACTS = null, DOCS = null;
+async function fetchJson(url) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status);
+  let b = new Uint8Array(await r.arrayBuffer());
+  if (b[0] === 0x1f && b[1] === 0x8b) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  return JSON.parse(new TextDecoder().decode(b));
+}
+async function load() {
+  const man = await (await fetch(BASE + "model.json", { cache: "no-cache" })).json();
+  tok = new Tokenizer(await (await fetch(BASE + "tokenizer.json", { cache: "no-cache" })).json());
+  let done = 0, total = 0; const parts = [];
+  for (const e of man.tensors) {
+    const n = e.shape.reduce((a, b) => a * b, 1);
+    total = Math.max(total, e.dtype === "int8" ? e.scale_offset + 4 * e.shape[0] : e.offset + 4 * n);
+  }
+  for (const s of man.shards) {
+    const reader = (await fetch(BASE + s, { cache: "no-cache" })).body.getReader();
+    for (;;) {
+      const { done: end, value } = await reader.read();
+      if (end) break;
+      parts.push(value); done += value.length;
+      postMessage({ type: "progress", done, total });
+    }
+  }
+  const buf = new Uint8Array(done); let o = 0;
+  for (const p of parts) { buf.set(p, o); o += p.length; }
+  model = new Model(man, buf.buffer); HIST = !!man.history;
+  TASKS = parseFloat(man.version) >= 3.5;   // v3.5+ was trained on everyday tasks (emails, steps, word problems)
+  K = new Knowledge(new URL("../knowledge/", BASE).href, fetchJson);
+  let hasK = true; try { await K.init(); } catch { hasK = false; K = null; }
+  try { FACTS = await fetchJson(new URL("../knowledge/facts.json", BASE).href); } catch { FACTS = null; }
+  let params = 0;
+  for (const e of man.tensors) params += e.shape.reduce((a, b) => a * b, 1);
+  postMessage({ type: "ready", params, layers: man.config.n_layer, version: man.version || "", lookup: hasK, history: HIST });
+}
+const SMALLTALK = /^(hi|hello|hey|thanks|thank you|good (morning|evening|night)|who are you|what('?s| is) your name|who (made|created|built|trained) you|are you |what can you do|how do you work|can i trust|why are you called)/i;
+const wiki = t => "https://simple.wikipedia.org/wiki/" + encodeURIComponent(t.replace(/ /g, "_"));
+const tick = () => new Promise(r => setTimeout(r, 0));
+const SOURCE_FIRST = /^\\s*(what (is|are|was|were)|who (is|was|were|are)|tell me about|explain|what do you know about|define|meaning of)\\b/i;
+let TASKS = false;
+// everyday tasks: writing, rewriting, how-tos and maths word problems need no Wikipedia source, so Truth mode can't check them
+const TASK_WRITE = /^\\s*(please\\s+)?(write|draft|compose|create|prepare|rewrite|reword|shorten|summari[sz]e|make (this|it) (more |less )?(polite|formal|short|shorter|simple|simpler|professional)|say this|how (can|should) i (say|write|reply|tell)|help me (write|draft|reply))\\b/i;
+const TASK_HOWTO = /^\\s*(how (do|can|should) i|how to|what are the steps|steps to|explain step by step|can you tell me how|tips (for|to))\\b/i;
+const TASK_MATHS = /\\b(how much|how many|how far|how long|each pay|total cost|final price|change should|average|ratio|discount|profit|loss|interest on|split|share|when does it end|percentage)\\b/i;
+function isTask(q) {
+  if (TASK_WRITE.test(q) || TASK_HOWTO.test(q)) return true;
+  return /\\d/.test(q) && TASK_MATHS.test(q);   // a word problem: numbers plus a question about them
+}
+// checks every "a × b = c" step in a written answer, so a wrong sum is flagged rather than trusted
+function badMaths(text) {
+  const re = /((?:\\d[\\d,]*(?:\\.\\d+)? [×÷+−\\-*\\/] )+\\d[\\d,]*(?:\\.\\d+)?) = ₹?(\\d[\\d,]*(?:\\.\\d+)?)/g;
+  let m;
+  while ((m = re.exec(text.replace(/₹/g, "")))) {
+    const toks = m[1].replace(/,/g, "").split(" ");
+    let v = parseFloat(toks[0]);
+    for (let j = 1; j < toks.length; j += 2) {
+      const x = parseFloat(toks[j + 1]), op = toks[j];
+      v = op === "×" || op === "*" ? v * x : op === "÷" || op === "/" ? v / x : op === "+" ? v + x : v - x;
+    }
+    if (Math.abs(v - parseFloat(m[2].replace(/,/g, ""))) > 0.011) return true;
+  }
+  return false;
+}
+const NOT_SURE = "I'm not sure about that. I couldn't find it in my sources, and I'd rather not guess. Try asking in a different way, for example: What is ... or Who was ...";
+async function ask(q, hist) {
+  hist = HIST && Array.isArray(hist) && isFollowUp(q) ? hist.slice(-4) : [];
+  const canned = cannedReply(q);
+  if (canned) return postMessage({ type: "done", text: canned, kind: "About Compass" });
+  // agents: hand exact jobs to a tool and say which one was used
+  const tool = useTool(q, new Date());
+  if (tool) return postMessage({ type: "done", text: tool.text, kind: "🛠 " + tool.tool });
+  const m = mathAnswer(q);
+  if (m) return postMessage({ type: "done", text: m, kind: "Calculated" });
+  const rq = resolveRef(q, hist);   // question with "he/it/they" replaced by the earlier topic
+  const fact = quickFact(rq, FACTS);
+  if (fact) return postMessage({ type: "done", text: fact, kind: "Quick fact" });
+  // everyday jobs done exactly by code: word problems, rewriting, emails and messages, how-to guides
+  const ev = everydayTool(q, FACTS);
+  if (ev) return postMessage({ type: "done", text: ev.text, kind: "🛠 " + ev.tool });
+  const target = defineTarget(q);
+  if (target && K) {
+    const senses = await K.define(target).catch(() => null);
+    if (senses) return postMessage({ type: "done", text: formatDefinition(target, senses), kind: "Dictionary", sources: [{ label: "WordNet", url: "https://wordnet.princeton.edu/" }] });
+  }
+  if (TASKS && isTask(q)) {
+    const ids = buildPrompt(tok, model, q, "", 220, hist);
+    let last = "", t0 = performance.now(), n = 0;
+    for (const s of answerStreamIds(model, tok, ids, { maxNewTokens: 220, temperature: 0.2 })) {
+      last = s.text;
+      if (++n % 2 === 0) await tick();
+      if (stopFlag) break;
+      if (performance.now() - t0 > 40) { postMessage({ type: "partial", text: last }); t0 = performance.now(); }
+    }
+    let text = String(last).replace(/[ \\t]{2,}/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();   // keep line breaks: emails and steps need them
+    text = text.charAt(0).toUpperCase() + text.slice(1);
+    return postMessage({ type: "done", text, stopped: stopFlag, kind: badMaths(text) ? "✍️ Written by Compass · ⚠ check the numbers" : "✍️ Written by Compass · please check before using" });
+  }
+  let docs = [], mine = [];
+  if (DOCS) {
+    const dq = rq + (/\\b(how much|cost|costs|rate|rates|price|prices)\\b/i.test(rq) ? " price prices cost" : "");
+    const hits = DOCS.search(dq, 2);
+    if (hits.length && (hits[0].cover >= 0.6 || (hits[0].cover >= 0.5 && hits[0].score >= 1)))
+      mine = hits.filter(d => d.score >= hits[0].score * 0.5);
+  }
+  // a follow-up like "tell me more" searches with the previous question too
+  const look = rq !== q ? rq : hist.length ? q + " " + hist[hist.length - 1][0] : q;
+  if (!mine.length && K && !SMALLTALK.test(q.trim())) docs = (await K.retrieve(look, 3, aliasTitle(rq, FACTS)).catch(() => []));
+  // "What is a doctor?" lands on a "could refer to" list: a dictionary meaning is the honest answer
+  const topic = topicOf(rq);
+  if (topic && docs.some(d => d.disambig && normTitle(showTitle(d.title)) === topic) && K) {
+    const senses = await K.define(topic).catch(() => null);
+    if (senses) return postMessage({ type: "done", text: formatDefinition(topic, senses), kind: "Dictionary", sources: [{ label: "WordNet", url: "https://wordnet.princeton.edu/" }] });
+  }
+  docs = docs.filter(d => !d.disambig && d.score >= 25).slice(0, 2);
+  // "Who was X?" is about one person: a second article (a station or film named after them) only confuses the model
+  if (/^\\s*who (is|was|were|are)\\b/i.test(rq) && docs.length > 1) docs = docs.slice(0, 1);
+  // truth mode: without a source, Compass says so instead of making something up
+  if (!mine.length && !docs.length) return postMessage({ type: "done", text: SMALLTALK.test(q.trim()) ? "Hello! I'm Compass. What would you like to know?" : NOT_SURE, kind: SMALLTALK.test(q.trim()) ? "About Compass" : "Not sure" });
+  if (!mine.length) {
+    // relevance check: the sources must actually mention what was asked about (names especially)
+    const ctxAll = docs.map(d => d.title + " " + d.text).join(" ");
+    const have = new Set(kTokens(ctxAll));
+    const want = [...new Set(kTokens(rq))].filter(w => w.length > 2);
+    const names = (rq.match(/(?<=\\S\\s+)[A-Z][a-zA-Z]{2,}/g) || []).map(w => normWord(w.toLowerCase())).filter(w => !STOP.has(w));
+    const cover = want.length ? want.filter(w => have.has(w)).length / want.length : 1;
+    if (names.some(w => !have.has(w)) || cover < 0.5) return postMessage({ type: "done", text: NOT_SURE, kind: "Not sure", sources: docs.map(d => ({ label: showTitle(d.title), url: wiki(d.title) })) });
+  }
+  // source first: for "What is X / Who was X" with the article about X itself, its opening lines are the answer.
+  // Quick and correct, so the model is only used for questions that need reasoning (why, how, compare).
+  if (!mine.length && rq === q && SOURCE_FIRST.test(rq) && !/\\b(why|how|difference|compare|versus|vs)\\b/i.test(rq)) {
+    const asked = new Set(kTokens(rq));
+    const titleWords = kTokens(showTitle(docs[0].title).replace(/\\(.*?\\)/g, ""));
+    const lead = titleWords.length && titleWords.every(w => asked.has(w)) ? extractAnswer(docs[0]) : "";
+    if (lead.length >= 80) return postMessage({ type: "done", text: lead, kind: "From the source", sources: docs.slice(0, 1).map(d => ({ label: showTitle(d.title), url: wiki(d.title) })) });
+  }
+  const ctx = mine.length ? mine.map(d => d.doc.replace(/\\.[a-z0-9]+$/i, "") + ": " + d.text.replace(/\\n/g, " ")).join("\\n") : contextOf(docs);
+  const ids = buildPrompt(tok, model, q, ctx, 160, hist);
+  let last = "", t0 = performance.now(), n = 0;
+  for (const s of answerStreamIds(model, tok, ids, { maxNewTokens: 160, temperature: 0.25 })) {
+    last = s.text;
+    if (++n % 2 === 0) await tick();
+    if (stopFlag) break;
+    if (performance.now() - t0 > 40) { postMessage({ type: "partial", text: last }); t0 = performance.now(); }
+  }
+  const sources = mine.length ? mine.map(d => ({ label: "📄 " + d.doc, quote: d.text })) : docs.map(d => ({ label: showTitle(d.title), url: wiki(d.title) }));
+  let text = tidyAnswer(last), kind = mine.length ? "My documents" : undefined;
+  // truth check: keep the model's answer only if its words are backed by the sources; otherwise quote the source itself
+  if (!stopFlag) {
+    const backed = text.length > 15 && support(text, ctx) >= 0.7 && !garbled(text, ctx) && !/\\b(i don'?t know|not sure|couldn'?t find)\\b/i.test(text);
+    if (!backed) {
+      const src = mine.length ? { text: mine[0].text } : docs[0];
+      text = extractAnswer(src); kind = mine.length ? "My documents" : "From the source";
+    }
+  }
+  postMessage({ type: "done", text, stopped: stopFlag, sources, kind });
+}
+onmessage = async (e) => {
+  if (e.data.type === "stop") { stopFlag = true; return; }
+  if (e.data.type === "docs") { const ps = (e.data.docs || []).flatMap(d => splitPassages(d.name, d.text)); DOCS = ps.length ? new DocIndex(ps) : null; return; }
+  if (e.data.type !== "ask") return;
+  stopFlag = false;
+  try { await ask(e.data.q, e.data.hist); }
+  catch (err) { postMessage({ type: "done", text: "Sorry, something went wrong: " + err.message }); }
+};
+if (!BASE) postMessage({ type: "error", message: "open this page from its website, where the model folder sits next to it" });
+else load().catch(err => postMessage({ type: "error", message: err.message }));
+`;
+let worker;
+try { worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }))); }
+catch (err) { worker = { postMessage() {}, set onmessage(f) { setTimeout(() => f({ data: { type: "error", message: "this browser view can't run Compass. Open the page from its website" } }), 0); } }; }
+
+/* ---------- Saved settings and chats (this device only) ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
+};
+const SITE_VERSION = "3.3";
+const $ = id => document.getElementById(id);
+const root = document.documentElement;
+
+const THEMES = [["lavender", "Lavender", "#875a7b"], ["ocean", "Ocean", "#1a73e8"], ["mint", "Mint", "#0f9d74"],
+                ["sunset", "Sunset", "#e8590c"], ["rose", "Rose", "#d6336c"], ["slate", "Slate", "#3b4a63"]];
+const prefs = Object.assign({ theme: "lavender", mode: "auto", size: "m", voice: "off" }, store.get("prefs", {}));
+function applyPrefs() {
+  root.dataset.palette = prefs.theme; root.dataset.mode = prefs.mode; root.dataset.size = prefs.size;
+  document.querySelectorAll("#swatches .sw").forEach(b => b.setAttribute("aria-pressed", b.dataset.theme === prefs.theme));
+  document.querySelectorAll("#modes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === prefs.mode));
+  document.querySelectorAll("#sizes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.size === prefs.size));
+  document.querySelectorAll("#voices button").forEach(b => b.setAttribute("aria-pressed", b.dataset.voice === prefs.voice));
+  store.set("prefs", prefs);
+}
+$("swatches").innerHTML = THEMES.map(([id, name, c]) => `<button class="sw" data-theme="${id}"><i style="background:${c}"></i>${name}</button>`).join("");
+document.querySelectorAll("#swatches .sw").forEach(b => b.onclick = () => { prefs.theme = b.dataset.theme; applyPrefs(); });
+document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { prefs.mode = b.dataset.mode; applyPrefs(); });
+document.querySelectorAll("#sizes button").forEach(b => b.onclick = () => { prefs.size = b.dataset.size; applyPrefs(); });
+document.querySelectorAll("#voices button").forEach(b => b.onclick = () => { prefs.voice = b.dataset.voice; applyPrefs(); if (prefs.voice === "off") stopSpeaking(); });
+applyPrefs();
+
+/* ---------- Safety: fixed guidance for emergencies and for health, legal and money questions ---------- */
+const SAFETY = [
+  { kind: "urgent", re: /\b(suicid\w*|kill(ing)? (myself|me)|end(ing)? (my life|it all)|self[- ]?harm\w*|(hurt|harm)(ing)? (myself|me)|cut(ting)? myself(?! an? )|wants? to die|don'?t want to live|overdos\w*|chest pain|heart attack|having a stroke|can'?t breathe|not breathing|unconscious|severe bleeding|poisoned|poisoning)\b/i,
+    reply: "This sounds like it could be an emergency, and I'm not able to help safely with it. Please get help from a person right now: in India, call 112 (emergency) or go to the nearest hospital. If you're thinking about harming yourself, you can call Tele-MANAS on 14416, free and available 24 hours. If you're outside India, call your local emergency number." },
+  { kind: "health", re: /\b(symptom\w*|diagnos\w*|disease|illness|infection|fever|pain|medicine|medication|tablet|dose|dosage|drug|pregnan\w*|vaccin\w*|cancer|diabet\w*|blood pressure|doctor|treatment|cure|therapy|allerg\w*|injur\w*|depress\w*|anxiety)\b/i,
+    note: "Health note: Compass is a small experimental AI and can be wrong. For any health question, please talk to a doctor or pharmacist." },
+  { kind: "legal", re: /\b(legal|lawyer|advocate|lawsuit|sue|court|police|arrest\w*|bail|divorce|custody|contract|agreement|will and testament|property dispute|my rights|file an fir|section \d+|ipc|bns)\b/i,
+    note: "Legal note: Compass isn't a lawyer and can be wrong. For your own situation, please speak to a qualified lawyer." },
+  { kind: "money", re: /\b(invest\w*|stock\w*|share price|shares|mutual fund\w*|crypto\w*|bitcoin|trading|loan|emi|tax\w*|insurance|retire\w*|portfolio|buy or sell)\b/i,
+    note: "Money note: Compass can explain ideas but can't give financial advice, and it can be wrong. For decisions about your money, please speak to a qualified advisor." },
+];
+function safetyCheck(q) { return SAFETY.find(s => s.re.test(q)) || null; }
+function addNote(text, urgent) {
+  const b = bubble && bubble.parentElement; if (!b) return;
+  const n = document.createElement("div"); n.className = "safe-note" + (urgent ? " urgent" : ""); n.textContent = text;
+  b.insertBefore(n, b.querySelector(".tools"));
+}
+
+/* ---------- Chat UI ---------- */
+const TILES = [
+  ["🔬", "#e3f2fd", "Science", "What is photosynthesis?"], ["🪐", "#e6f7ef", "Space", "What is the largest planet in the solar system?"],
+  ["🏛️", "#fdecea", "History", "Who was Mahatma Gandhi?"], ["💰", "#fff4e0", "Money", "What is inflation?"],
+  ["💻", "#ede7f6", "Technology", "What is Python?"], ["📖", "#fff8e1", "Dictionary", "What does serendipity mean?"],
+  ["🧮", "#eef1f6", "Maths", "What is 15% of 2400?"], ["🧭", "#f4ecf2", "Meet Compass", "Who are you?"],
+];
+let pendingSafety = null;
+let chats = store.get("chats", []), current = null, ready = false, busy = false, bubble = null;
+const chatEl = $("chat"), input = $("input"), send = $("send"), main = $("main");
+
+function renderHistory() {
+  const h = $("history");
+  h.innerHTML = chats.length ? "" : `<div class="empty">Your chats will appear here.</div>`;
+  chats.slice().reverse().forEach(c => {
+    const b = document.createElement("button");
+    b.textContent = c.title; b.className = current && c.id === current.id ? "active" : "";
+    b.onclick = () => { if (!busy) { openChat(c.id); document.body.classList.remove("side-open"); } };
+    h.appendChild(b);
+  });
+}
+function showHome() {
+  chatEl.innerHTML = `
+    <div class="hero">
+      <div class="badge">🧭</div>
+      <h2>Stuck somewhere? Ask Compass.</h2>
+      <p>A friendly AI trained from scratch. It looks facts up in Wikipedia, knows word meanings and does maths, all right in your browser.</p>
+      ${ready ? "" : `<div class="loader"><div class="bar"><div id="barFill"></div></div><p id="loadText">Getting Compass ready…</p></div>`}
+    </div>
+    <div class="tiles">${TILES.map(([ic, bg, t, q]) =>
+      `<button class="tile" data-q="${q}"><div class="ti" style="background:${bg}">${ic}</div><b>${t}</b><span>${q}</span></button>`).join("")}</div>`;
+  chatEl.querySelectorAll(".tile").forEach(t => t.onclick = () => ask(t.dataset.q));
+}
+function newChat() { if (busy) return; current = null; showHome(); renderHistory(); input.focus(); }
+function openChat(id) {
+  current = chats.find(c => c.id === id); chatEl.innerHTML = "";
+  current.msgs.forEach(m => {
+    bubble = addMsg(m.role, m.text);
+    if (m.role === "assistant") addExtras(m);
+    if (m.note === "urgent") addNote("Compass didn't generate this reply. It's a fixed safety message.", true);
+    else if (m.note) addNote(SAFETY.find(s => s.kind === m.note).note, false);
+  });
+  bubble = null; renderHistory(); main.scrollTop = main.scrollHeight;
+}
+function addExtras(m) {
+  const b = bubble && bubble.parentElement; if (!b) return;
+  if (m.kind) { const k = document.createElement("span"); k.className = "kind"; k.textContent = m.kind; b.querySelector(".who").appendChild(k); }
+  if (m.stopped) { const st = document.createElement("div"); st.className = "stopped"; st.textContent = "Stopped"; b.insertBefore(st, b.querySelector(".tools")); }
+  const q0 = m.sources && m.sources.find(x => x.quote);
+  if (q0) { const qd = document.createElement("blockquote"); qd.className = "quote"; qd.textContent = q0.quote.slice(0, 500); b.insertBefore(qd, b.querySelector(".tools")); }
+  if (m.sources && m.sources.length) {
+    const d = document.createElement("div"); d.className = "src"; d.append("Sources:");
+    for (const x of m.sources) {
+      const a = document.createElement("a"); a.textContent = x.label;
+      if (x.url) { a.href = x.url; a.target = "_blank"; a.rel = "noopener"; }
+      else { a.href = "#"; a.className = "mine"; a.title = x.quote || ""; a.onclick = (ev) => { ev.preventDefault(); alert(x.label + "\n\n" + (x.quote || "")); }; }
+      d.append(a);
+    }
+    b.insertBefore(d, b.querySelector(".tools"));
+  }
+}
+function addMsg(role, text) {
+  if (chatEl.querySelector(".hero")) chatEl.innerHTML = "";
+  const el = document.createElement("div");
+  el.className = "msg " + role;
+  el.innerHTML = role === "user" ? `<div class="av">🙂</div><div class="bubble"></div>`
+    : `<div class="av">🧭</div><div class="bubble"><div class="who">Compass</div><span class="t"></span><div class="tools"><button class="copy">Copy</button><button class="speak" title="Read aloud">🔊 Listen</button></div></div>`;
+  const target = role === "user" ? el.querySelector(".bubble") : el.querySelector(".t");
+  target.textContent = text;
+  const copy = el.querySelector(".copy");
+  const sp = el.querySelector(".speak");
+  if (sp) { if (!("speechSynthesis" in window)) sp.remove(); else sp.onclick = () => speak(target.textContent); }
+  if (copy) copy.onclick = () => { navigator.clipboard?.writeText(target.textContent); copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy", 1200); };
+  chatEl.appendChild(el); main.scrollTop = main.scrollHeight;
+  return target;
+}
+function setBubble(text, typing) {
+  if (!bubble) return;
+  bubble.textContent = text.replace(/^\s+/, "");
+  if (typing) { const c = document.createElement("span"); c.className = "cursor"; bubble.appendChild(c); }
+  main.scrollTop = main.scrollHeight;
+}
+function ask(q) {
+  q = q.trim(); if (!q || !ready || busy) return;
+  if (!current) { current = { id: Date.now(), title: q.slice(0, 48), msgs: [] }; chats.push(current); chats = chats.slice(-100); }
+  current.msgs.push({ role: "user", text: q });
+  busy = true; updateSend();
+  addMsg("user", q); bubble = addMsg("assistant", ""); setBubble("", true);
+  input.value = ""; autosize(); renderHistory();
+  pendingSafety = safetyCheck(q);
+  if (pendingSafety && pendingSafety.kind === "urgent") {
+    setBubble(pendingSafety.reply, false); addNote("Compass didn't generate this reply. It's a fixed safety message.", true);
+    current.msgs.push({ role: "assistant", text: pendingSafety.reply, note: "urgent" }); store.set("chats", chats);
+    busy = false; bubble = null; pendingSafety = null; updateSend(); return;
+  }
+  stopSpeaking();
+  // Whole memory: forget on request, learn facts the user states, answer from what they taught
+  const prevAnswered = current.msgs.length > 1;
+  let fm = q.match(/^(?:please\s+)?forget (?:that |about )?(.{3,})$/i);
+  if (fm && !/^(it|everything)$/i.test(fm[1].trim())) { const n = forgetFacts(fm[1]); return replyLocal(n ? `Done. I've forgotten ${n === 1 ? "that" : n + " things"} from your memory.` : "I couldn't find that in your memory. You can see everything I remember under My memory.", "🧠 Memory"); }
+  const saved = extractFacts(q, prevAnswered).map(([k, v]) => rememberFact(k, v)).filter(Boolean);
+  if (saved.length && !IS_QUESTION.test(q)) return replyLocal("Got it. I've saved this to your memory on this device:\n" + saved.map(x => "• " + x).join("\n"), "🧠 Saved to memory");
+  const fromMem = memoryAnswer(q);
+  if (fromMem) return replyLocal(fromMem, "🧠 From your memory");
+  const toModel = () => worker.postMessage({ type: "ask", q, hist: historyFor(current) });
+  if (prefs.online && ONLINE_RE.test(q)) {
+    setBubble("Looking this up online…", true);
+    onlineAnswer(q).then(r => r ? replyLocal(r.text, "🌐 Online", r.sources) : toModel()).catch(toModel);
+    return;
+  }
+  if (!prefs.online && NEWS_GENERAL.test(q)) return replyLocal("I'm offline right now, so I can't see today's news. Tap 📴 Offline at the top to switch to 🌐 Online, then ask again. Only your search words are sent; your chats and memory stay on this device.", "📴 Offline");
+  toModel();
+}
+function replyLocal(text, kind, sources) {
+  setBubble(text, false);
+  const rec = { role: "assistant", text, kind, sources };
+  addExtras(rec); current.msgs.push(rec); store.set("chats", chats); saveChatFile(current); memCount();
+  pendingSafety = null; busy = false; bubble = null; updateSend(); input.focus();
+  if (prefs.voice === "on") speak(text);
+}
+function memCount() { const el = $("memCount"); if (el) el.textContent = memory.facts.length || ""; }
+worker.onmessage = (e) => {
+  const d = e.data;
+  if (d.type === "progress") {
+    const pct = d.total ? Math.min(100, 100 * d.done / d.total) : 0;
+    if ($("barFill")) $("barFill").style.width = pct.toFixed(1) + "%";
+    if ($("loadText")) $("loadText").textContent = `Downloading Compass… ${(d.done / 1048576).toFixed(1)} of ${(d.total / 1048576).toFixed(0)} MB (only the first time)`;
+    $("statusText").textContent = `Loading ${pct.toFixed(0)}%`;
+  } else if (d.type === "ready") {
+    $("brandVer").textContent = "v" + SITE_VERSION;
+    if (d.version) $("brandVer").title = "Website v" + SITE_VERSION + " (memory + chat folders + online mode + everyday tools) · model v" + d.version;
+    if (d.params) $("aboutSize").textContent = `${d.params < 1e6 ? "under 1" : "about " + Math.round(d.params / 1e6)} million parameters (${d.layers} transformer layers)`;
+    ready = true; $("dot").classList.add("on"); $("statusText").textContent = "Compass is ready";
+    document.querySelector(".loader")?.remove(); input.disabled = false; input.focus(); updateSend();
+  } else if (d.type === "error") {
+    $("statusText").textContent = "Couldn't load Compass";
+    if ($("loadText")) $("loadText").textContent = "Couldn't load Compass: " + d.message;
+  } else {
+    const text = (d.text || "").replace(/^\s+/, "") || (d.type === "done" ? "…" : "");
+    setBubble(text, d.type === "partial");
+    if (d.type === "done") {
+      const rec = { role: "assistant", text, note: pendingSafety ? pendingSafety.kind : undefined, sources: d.sources, kind: d.kind, stopped: d.stopped || undefined };
+      addExtras(rec);
+      if (pendingSafety) addNote(pendingSafety.note, false);
+      current.msgs.push(rec); store.set("chats", chats); saveChatFile(current);
+      pendingSafety = null;
+      busy = false; bubble = null; updateSend(); input.focus();
+      if (prefs.voice === "on" && !d.stopped) speak(text);
+    }
+  }
+};
+function updateSend() {
+  send.classList.toggle("stop", busy); send.textContent = busy ? "■" : "➤"; send.setAttribute("aria-label", busy ? "Stop" : "Send");
+  send.disabled = busy ? false : (!ready || !input.value.trim());
+}
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(180, input.scrollHeight) + "px"; }
+input.addEventListener("input", () => { autosize(); updateSend(); });
+input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input.value); } });
+send.onclick = () => { if (busy) worker.postMessage({ type: "stop" }); else ask(input.value); };
+
+/* ---------- My documents: kept in this browser (IndexedDB), searched by the model worker ---------- */
+const docStore = {
+  db: null,
+  async open() {
+    if (this.db) return this.db;
+    this.db = await new Promise((res, rej) => { const r = indexedDB.open("compass-docs", 1); r.onupgradeneeded = () => r.result.createObjectStore("docs", { keyPath: "name" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    return this.db;
+  },
+  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction("docs", mode); const st = t.objectStore("docs"); const out = fn(st); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); },
+  all() { return this.tx("readonly", st => st.getAll()); },
+  put(d) { return this.tx("readwrite", st => st.put(d)); },
+  del(name) { return this.tx("readwrite", st => st.delete(name)); },
+};
+let myDocs = [], memDocs = null;   // memDocs: fallback when the browser blocks storage
+async function loadDocs() { try { myDocs = memDocs || await docStore.all() || []; } catch { memDocs = memDocs || []; myDocs = memDocs; } syncDocs(); }
+async function saveDoc(name, text) {
+  const d = { name, text: String(text).slice(0, 400000), added: Date.now() };
+  try { if (memDocs) throw 0; await docStore.put(d); } catch { memDocs = (memDocs || myDocs).filter(x => x.name !== name).concat(d); }
+  await loadDocs();
+}
+async function deleteDoc(name) { try { if (memDocs) throw 0; await docStore.del(name); } catch { memDocs = (memDocs || myDocs).filter(x => x.name !== name); } await loadDocs(); }
+function syncDocs() {
+  const use = prefs.useDocs !== false;
+  worker.postMessage({ type: "docs", docs: use ? myDocs.map(d => ({ name: d.name, text: d.text })) : [] });
+  $("docsCount").textContent = myDocs.length ? myDocs.length : "";
+  $("docList").innerHTML = myDocs.length ? "" : `<div class="doc-msg">No documents yet.</div>`;
+  for (const d of myDocs) {
+    const row = document.createElement("div"); row.className = "doc-item";
+    row.innerHTML = `<span></span><small>${Math.max(1, Math.round(d.text.length / 1000))} KB</small><button title="Remove">🗑️</button>`;
+    row.querySelector("span").textContent = "📄 " + d.name;
+    row.querySelector("button").onclick = () => { if (confirm(`Remove "${d.name}" from this device?`)) deleteDoc(d.name); };
+    $("docList").appendChild(row);
+  }
+  $("docUse").checked = use;
+}
+async function readPdf(file) {
+  if (!window.pdfjsLib) await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"; sc.onload = res; sc.onerror = () => rej(new Error("couldn't load the PDF reader")); document.head.appendChild(sc); });
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise; let out = "";
+  for (let i = 1; i <= Math.min(pdf.numPages, 200); i++) { const tc = await (await pdf.getPage(i)).getTextContent(); out += tc.items.map(it => it.str + (it.hasEOL ? "\n" : " ")).join("") + "\n\n"; }
+  return out;
+}
+$("docsBtn").onclick = () => { $("docMsg").textContent = ""; $("docs").showModal(); document.body.classList.remove("side-open"); };
+$("docFile").onchange = async (e) => {
+  for (const f of e.target.files) {
+    $("docMsg").textContent = `Reading ${f.name}…`;
+    try {
+      let text = /\.pdf$/i.test(f.name) ? await readPdf(f) : await f.text();
+      if (/\.html?$/i.test(f.name)) text = new DOMParser().parseFromString(text, "text/html").body.innerText;
+      if (!text.trim()) throw new Error("no text found (a scanned PDF has pictures, not text)");
+      await saveDoc(f.name, text); $("docMsg").textContent = `Added ${f.name}.`;
+    } catch (err) { $("docMsg").textContent = `Couldn't add ${f.name}: ${err.message || err}`; }
+  }
+  e.target.value = "";
+};
+$("docPasteBtn").onclick = () => { $("docPaste").hidden = !$("docPaste").hidden; $("docTitle").focus(); };
+$("docSave").onclick = async () => {
+  const t = $("docText").value.trim(); if (!t) return;
+  const name = ($("docTitle").value.trim() || "Pasted note " + new Date().toLocaleDateString()) ;
+  await saveDoc(name, t); $("docText").value = ""; $("docTitle").value = ""; $("docPaste").hidden = true; $("docMsg").textContent = `Saved ${name}.`;
+};
+$("docUse").onchange = () => { prefs.useDocs = $("docUse").checked; applyPrefs(); syncDocs(); };
+loadDocs();
+
+/* ---------- Whole memory: what the user tells Compass, kept on this device ---------- */
+const memory = Object.assign({ facts: [], updated: 0 }, store.get("memory", {}));
+const MSTOP = new Set("a an and are as at be been but by can could did do does for from had has have he her his how i if in into is it its me my no not of on or our she so than that the their them then there these they this to was we were what when where which who whom whose why will with would you your about tell please know".split(" "));
+function mTokens(t) { return (String(t).toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => !MSTOP.has(w)).map(w => w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w); }
+function clean(x) { return String(x).trim().replace(/\s+/g, " ").replace(/[.!?,;:]+$/, "").replace(/\b(now|currently|these days|right now)$/i, "").trim(); }
+function titleCase(x) { return x.replace(/\b([a-z])/g, (m, c) => c.toUpperCase()); }
+function userName() { const f = memory.facts.find(f => f.key === "name"); return f ? f.value : "You"; }
+function factText(key, value) {
+  const n = userName(), you = n === "You";
+  if (key === "name") return `Name: ${value}`;
+  if (key === "work") return `${n} ${you ? "work" : "works"} at ${value} (now)`;
+  if (key === "role") return `${n} ${you ? "work" : "works"} as ${/^[aeiou]/i.test(value) ? "an" : "a"} ${value} (now)`;
+  if (key === "home") return `${n} ${you ? "live" : "lives"} in ${value} (now)`;
+  if (key === "from") return `${n} ${you ? "are" : "is"} from ${value}`;
+  if (key.startsWith("my:")) return `${you ? "Your" : n + "'s"} ${key.slice(3)} ${/s$/.test(key) && !/ss$/.test(key) ? "are" : "is"} ${value}`;
+  const v = value.replace(/\bmy\b/gi, you ? "your" : n + "'s").replace(/\bmine\b/gi, you ? "yours" : n + "'s");
+  return v.charAt(0).toUpperCase() + v.slice(1);   // a note the user asked Compass to remember, or a correction
+}
+const PAST = { work: v => `Previously worked at ${v}`, role: v => `Previously worked as ${v}`, home: v => `Previously lived in ${v}` };
+function rememberFact(key, value) {
+  value = clean(value); if (!value || value.length > 160) return null;
+  const now = Date.now();
+  let f = memory.facts.find(x => x.key === key);
+  if (f && f.value.toLowerCase() === value.toLowerCase()) return null;            // already known
+  if (f) { f.history = f.history || []; f.history.push({ text: PAST[f.key] ? PAST[f.key](f.value) : "Before: " + f.text, time: f.time }); f.value = value; f.text = factText(key, value); f.time = now; }
+  else { f = { key, value, text: factText(key, value), time: now, history: [] }; memory.facts.push(f); }
+  if (key === "name") memory.facts.forEach(x => { if (x.key !== "name" && !x.key.startsWith("note:")) x.text = factText(x.key, x.value); });
+  memory.updated = now; store.set("memory", memory); saveMemoryFile();
+  return f.text;
+}
+function forgetFacts(what) {
+  const w = mTokens(what); if (!w.length) return 0;
+  const before = memory.facts.length;
+  memory.facts = memory.facts.filter(f => { const t = new Set(mTokens(f.text + " " + f.key)); return !(w.filter(x => t.has(x)).length / w.length >= 0.6); });
+  const n = before - memory.facts.length;
+  if (n) { memory.updated = Date.now(); store.set("memory", memory); saveMemoryFile(); }
+  return n;
+}
+const IS_QUESTION = /\?\s*$|^\s*(what|who|whom|whose|where|when|why|how|which|is|are|am|do|does|did|can|could|should|would|will|tell me|explain|define)\b/i;
+// Facts the user states about themselves, or explicitly asks Compass to remember
+function extractFacts(q, afterAnswer) {
+  const s = q.trim(), out = [];
+  let m;
+  if ((m = s.match(/^(?:please\s+)?(?:remember|note|save)(?: this)?(?: that)?[:,]?\s+(.{3,200})$/i))) { out.push(["note:" + mTokens(m[1]).join(" ").slice(0, 60), m[1]]); return out; }
+  if (afterAnswer && (m = s.match(/^(?:no|nope|wrong|incorrect|that'?s wrong|that is wrong|actually)[,.!]*\s+(.{3,200}\b(?:is|are|was|were)\b.{1,160})$/i))) { out.push(["note:" + mTokens(m[1]).join(" ").slice(0, 60), m[1]]); return out; }
+  if (IS_QUESTION.test(s)) return out;
+  if ((m = s.match(/\bmy name is ([a-z][a-z.' -]{1,40}?)(?:[.,!]|\s+and\b|$)/i)) || (m = s.match(/\bcall me ([a-z][a-z.' -]{1,30}?)(?:[.,!]|$)/i))) out.push(["name", titleCase(clean(m[1]))]);
+  if ((m = s.match(/\bi(?:'m| am)?\s+(?:currently\s+|now\s+)?(?:work|working|employed)\s+(?:at|in|for|with)\s+([^.,!?]+?)(?:\s+as\s+|[.,!?]|$)/i)) || (m = s.match(/\bmy (?:company|employer|office|workplace) is ([^.,!?]+)/i))) out.push(["work", clean(m[1])]);
+  if ((m = s.match(/\bi(?:'m| am)?\s+(?:currently\s+)?(?:work|working)\s+as\s+(?:an?\s+)?([^.,!?]+?)(?:\s+(?:at|in|for|with)\s+|[.,!?]|$)/i)) ||
+      (m = s.match(/\b(?:work|working)\s+(?:at|in|for|with)\s+[^.,!?]+?\s+as\s+(?:an?\s+)?([^.,!?]+)/i))) out.push(["role", clean(m[1])]);
+  if ((m = s.match(/\bi(?:'m| am)?\s+(?:currently\s+|now\s+)?(?:live|living|stay|staying|based)\s+in\s+([^.,!?]+)/i))) out.push(["home", clean(m[1])]);
+  if ((m = s.match(/\bi(?:'m| am) (?:originally )?from ([^.,!?]+)/i))) out.push(["from", clean(m[1])]);
+  if ((m = s.match(/^my ([a-z][a-z' ]{1,30}?) (?:is|are|was) ([^.?!]{1,80})[.!]?$/i)) && !/^(name|company|employer|office|workplace)$/i.test(m[1])) out.push(["my:" + m[1].toLowerCase(), clean(m[2])]);
+  return out;
+}
+// Answers from the user's own memory: questions about themselves, or facts they taught Compass
+function memoryAnswer(q) {
+  const s = q.toLowerCase();
+  const get = k => memory.facts.find(f => f.key === k);
+  if (/\b(what do you (know|remember) about me|what have you (saved|remembered)|show (me )?my memory)\b/.test(s))
+    return memory.facts.length ? "Here's what I remember about you:\n" + memory.facts.map(f => "• " + f.text).join("\n") : "I don't have anything in your memory yet. Tell me things like \"I work at …\" or \"Remember that …\" and I'll keep them on this device.";
+  const pairs = [[/\b(what'?s|what is) my name\b|\bwho am i\b/, "name"], [/\bwhere do i work\b|\bwhich company do i work\b|\bwhere am i working\b|\bwhat is my (company|employer|office)\b|\bwho do i work for\b/, "work"],
+                 [/\bwhat (is my (job|role)|do i do( for (a )?living)?)\b/, "role"], [/\bwhere do i (live|stay)\b|\bwhere am i (living|staying|based)\b/, "home"], [/\bwhere am i from\b/, "from"]];
+  for (const [re, k] of pairs) if (re.test(s)) { const f = get(k); return f ? f.text.replace(/^Name: /, "Your name is ") + (f.history && f.history.length ? `\n(${f.history.map(h => h.text).join("; ")})` : "") : null; }
+  if (!IS_QUESTION.test(q)) return null;
+  const qt = mTokens(q); if (qt.length < 1) return null;
+  let best = null, bs = 0;
+  for (const f of memory.facts) {
+    const ft = new Set(mTokens(f.text + " " + f.key.replace(/^(my|note):/, " ")));
+    const hit = qt.filter(w => ft.has(w)).length, sc = hit / qt.length;
+    if (hit >= Math.min(2, qt.length) && sc > bs) { bs = sc; best = f; }
+  }
+  return best && bs >= 0.6 ? best.text : null;
+}
+function memoryMarkdown() {
+  const d = t => new Date(t).toLocaleString();
+  return `# Compass memory\n\nKept only on this device. Last updated ${d(memory.updated || Date.now())}.\n\n` +
+    memory.facts.map(f => `- ${f.text}  _(saved ${d(f.time)})_` + (f.history || []).map(h => `\n  - ${h.text}`).join("")).join("\n") + "\n";
+}
+
+/* ---------- Chat folders: chats and memory saved as real files in a folder the user picks ---------- */
+const fsStore = {
+  async db() { return this._db || (this._db = await new Promise((res, rej) => { const r = indexedDB.open("compass-fs", 1); r.onupgradeneeded = () => r.result.createObjectStore("h"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  async get(k) { const db = await this.db(); return new Promise(res => { const r = db.transaction("h").objectStore("h").get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); },
+  async set(k, v) { const db = await this.db(); return new Promise(res => { const t = db.transaction("h", "readwrite"); t.objectStore("h").put(v, k); t.oncomplete = res; t.onerror = res; }); },
+};
+let rootDir = null;
+const FS_OK = "showDirectoryPicker" in window;
+function safeName(t) { return String(t).replace(/[\\/:*?"<>|#%&{}$!'@+`=]/g, "").replace(/\s+/g, " ").trim().slice(0, 40) || "Chat"; }
+function chatFolderName(c) { if (!c.folder) { const d = new Date(c.id); c.folder = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${safeName(c.title)} ${String(c.id).slice(-4)}`; } return c.folder; }
+async function writeFile(dir, name, text) { const fh = await dir.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(text); await w.close(); }
+function chatSummary(c) {
+  const turns = c.msgs.filter(m => m.role === "user").length;
+  const last = c.msgs.slice(-4).map(m => (m.role === "user" ? "You: " : "Compass: ") + m.text.replace(/\s+/g, " ").slice(0, 200)).join("\n");
+  return `${c.title}\nStarted: ${new Date(c.id).toLocaleString()}\nQuestions asked: ${turns}\n\nWhere it stopped:\n${last}\n`;
+}
+async function saveChatFile(c) {
+  if (!rootDir || !c) return;
+  try {
+    const chatsDir = await rootDir.getDirectoryHandle("chats", { create: true });
+    const dir = await chatsDir.getDirectoryHandle(chatFolderName(c), { create: true });
+    await writeFile(dir, "chat.json", JSON.stringify(c, null, 1));
+    await writeFile(dir, "summary.txt", chatSummary(c));
+  } catch (e) { folderStatus("Couldn't save to the folder: " + e.message); }
+}
+async function saveMemoryFile() {
+  if (!rootDir) return;
+  try {
+    const dir = await rootDir.getDirectoryHandle("whole-memory", { create: true });
+    await writeFile(dir, "memory.md", memoryMarkdown());
+    await writeFile(dir, "memory.json", JSON.stringify(memory, null, 1));
+  } catch (e) { folderStatus("Couldn't save memory: " + e.message); }
+}
+async function loadFromFolder() {
+  // Chats saved in the folder come back into the chat list; the newer copy of each chat wins
+  try {
+    const chatsDir = await rootDir.getDirectoryHandle("chats", { create: true });
+    for await (const [, h] of chatsDir.entries()) {
+      if (h.kind !== "directory") continue;
+      try { const f = await (await h.getFileHandle("chat.json")).getFile(); const c = JSON.parse(await f.text());
+        const mine = chats.find(x => x.id === c.id);
+        if (!mine) chats.push(c); else if ((c.msgs || []).length > mine.msgs.length) Object.assign(mine, c);
+      } catch {}
+    }
+    chats.sort((a, b) => a.id - b.id); store.set("chats", chats.slice(-100));
+    try { const mf = await (await (await rootDir.getDirectoryHandle("whole-memory")).getFileHandle("memory.json")).getFile(); const m = JSON.parse(await mf.text());
+      if ((m.updated || 0) > (memory.updated || 0)) { memory.facts = m.facts || []; memory.updated = m.updated; store.set("memory", memory); } } catch {}
+    for (const c of chats) await saveChatFile(c);
+    await saveMemoryFile();
+    renderHistory();
+  } catch (e) { folderStatus("Couldn't read the folder: " + e.message); }
+}
+function folderStatus(t) { const el = $("folderMsg"); if (el) el.textContent = t; }
+function folderButton() {
+  const b = $("folderBtn"); if (!b) return;
+  b.querySelector(".lbl").textContent = !FS_OK ? "Chats saved in this browser" : rootDir ? "Saving to: " + rootDir.name : "Save chats to a folder";
+}
+async function pickFolder() {
+  if (!FS_OK) { $("folders").showModal(); return; }
+  try {
+    const saved = await fsStore.get("root");
+    if (saved && !rootDir && (await saved.requestPermission({ mode: "readwrite" })) === "granted") rootDir = saved;
+    else rootDir = await window.showDirectoryPicker({ id: "compass", mode: "readwrite", startIn: "documents" });
+    await fsStore.set("root", rootDir); folderButton(); await loadFromFolder();
+    folderStatus(`Chats and memory are being saved in the folder "${rootDir.name}".`);
+  } catch (e) { if (e.name !== "AbortError") folderStatus("Couldn't open the folder: " + e.message); }
+}
+(async () => { // reconnect silently if the browser still allows it; otherwise one click on the button restores it
+  if (!FS_OK) { folderButton(); return; }
+  try { const saved = await fsStore.get("root"); if (saved && (await saved.queryPermission({ mode: "readwrite" })) === "granted") { rootDir = saved; await loadFromFolder(); } } catch {}
+  folderButton();
+})();
+
+/* ---------- Memory panel ---------- */
+function renderMemory() {
+  const list = $("memList");
+  list.innerHTML = memory.facts.length ? "" : `<p class="doc-msg">Nothing saved yet. Try telling Compass "I work at …", "I live in …" or "Remember that …".</p>`;
+  memory.facts.slice().reverse().forEach(f => {
+    const row = document.createElement("div"); row.className = "doc-item mem";
+    const t = document.createElement("span"); t.textContent = f.text + ((f.history || []).length ? `  (${f.history.map(h => h.text).join("; ")})` : "");
+    const del = document.createElement("button"); del.textContent = "Forget"; del.title = "Forget";
+    del.onclick = () => { memory.facts = memory.facts.filter(x => x !== f); memory.updated = Date.now(); store.set("memory", memory); saveMemoryFile(); renderMemory(); };
+    row.append(t, del); list.appendChild(row);
+  });
+}
+
+/* ---------- Online mode: live news and current facts, looked up only when the switch is on ----------
+   Only the search words leave the device; chats and memory never do. Sources: Wikipedia "In the news",
+   Wikipedia "Current events", the GDELT news index and Wikipedia search, all read straight from the browser. */
+const ONLINE_RE = /\b(news|headlines?|latest|today'?s?|tonight|yesterday|this week|right now|currently|current|recent(ly)?|happening|update on|score|who won|live|20(2[6-9]|3\d))\b/i;
+const NEWS_GENERAL = /^\s*(what'?s|what is|tell me|give me|show me|any)?\s*(the\s+)?(latest|today'?s|top|recent|current)?\s*(news|headlines|happening|happening today|news today)(\s+today)?\s*\??$/i;
+function setOnline(on) {
+  prefs.online = !!on; applyPrefs();
+  const b = $("onlineBtn"); if (!b) return;
+  b.textContent = prefs.online ? "🌐 Online" : "📴 Offline";
+  b.classList.toggle("on", prefs.online);
+  b.title = prefs.online ? "Online: Compass looks up the latest news and current facts (only your search words are sent)" : "Offline: everything stays on this device";
+}
+async function getJson(url, ms = 9000) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); } finally { clearTimeout(t); }
+}
+const strip = h => String(h || "").replace(/<[^>]+>/g, "").replace(/&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// Wikipedia's daily "Current events" pages: dated, sourced news items, readable from the browser
+async function currentEvents(days) {
+  const out = [];
+  for (let back = 0; back < days; back++) {
+    const d = new Date(Date.now() - back * 864e5);
+    try {
+      const j = await getJson(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(`Portal:Current_events/${d.getFullYear()}_${MONTHS[d.getMonth()]}_${d.getDate()}`)}&prop=text&format=json&origin=*`, 7000);
+      if (!j.parse) continue;
+      const doc = new DOMParser().parseFromString(j.parse.text["*"], "text/html");
+      for (const li of doc.querySelectorAll("li")) {
+        if (li.querySelector("ul")) continue;
+        const t = li.textContent.replace(/\s+/g, " ").trim();
+        if (t.length > 40) out.push({ text: t, date: d });
+      }
+    } catch {}
+  }
+  return out;
+}
+function topicOf(q) {
+  return q.replace(/[?!.]+$/, "").replace(/\b(what'?s|what is|what are|tell me|give me|show me|any|the|latest|recent|current|currently|today'?s?|news|headlines?|updates?|update on|on|about|regarding|happening|with|in|right now|this week|please)\b/gi, " ").replace(/\s+/g, " ").trim();
+}
+async function onlineAnswer(q) {
+  const day = new Date(), p = n => String(n).padStart(2, "0");
+  if (NEWS_GENERAL.test(q)) {
+    for (let back = 0; back < 3; back++) {
+      const d = new Date(day - back * 864e5);
+      try {
+        const j = await getJson(`https://api.wikimedia.org/feed/v1/wikipedia/en/featured/${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())}`);
+        const items = (j.news || []).map(n => strip(n.story)).filter(Boolean).slice(0, 6);
+        if (items.length) return { text: `Top news (Wikipedia "In the news", ${d.toDateString()}):\n` + items.map(x => "• " + x).join("\n"),
+          sources: [{ label: "Wikipedia: In the news", url: "https://en.wikipedia.org/wiki/Portal:Current_events" }] };
+      } catch {}
+    }
+  }
+  const topic = topicOf(q);
+  if (topic.length >= 3) {
+    // 1. Dated news items from Wikipedia's Current events pages (past 10 days) that mention the topic
+    try {
+      const words = topic.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+      const hits = (await currentEvents(10)).filter(e => { const t = e.text.toLowerCase(); return words.filter(w => t.includes(w)).length >= Math.max(1, Math.ceil(words.length * 0.6)); }).slice(0, 5);
+      if (hits.length) return { text: `Latest news about "${topic}":\n` + hits.map(e => `• ${e.date.toDateString().slice(4, 10)}: ${e.text}`).join("\n"),
+        sources: [{ label: "Wikipedia: Current events", url: "https://en.wikipedia.org/wiki/Portal:Current_events" }] };
+    } catch {}
+    // 2. Headlines from news sites (GDELT news index)
+    try {
+      const j = await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent((/\s/.test(topic) ? `"${topic}"` : topic) + " sourcelang:english")}&mode=artlist&format=json&maxrecords=8&sort=datedesc&timespan=7d`);
+      const seen = new Set(), arts = [];
+      for (const a of j.articles || []) { const t = strip(a.title); const k = t.toLowerCase().slice(0, 60); if (t && !seen.has(k)) { seen.add(k); arts.push(a); } if (arts.length >= 5) break; }
+      if (arts.length) {
+        const when = s => s ? `${s.slice(6, 8)}/${s.slice(4, 6)}` : "";
+        return { text: `Latest headlines about "${topic}" from the past week:\n` + arts.map(a => `• ${strip(a.title)} (${a.domain}${a.seendate ? ", " + when(a.seendate) : ""})`).join("\n") + "\n\nThese are headlines from news sites; open a source to read the full story.",
+          sources: arts.map(a => ({ label: a.domain, url: a.url })) };
+      }
+    } catch {}
+    try {
+      const j = await getJson(`https://en.wikipedia.org/w/rest.php/v1/search/page?q=${encodeURIComponent(topic)}&limit=1`);
+      const pg = j.pages && j.pages[0];
+      if (pg) {
+        const s = await getJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pg.key)}`);
+        if (s.extract) return { text: `I couldn't find fresh news about "${topic}" from the past few days. Here's the latest background from Wikipedia:\n${s.extract}`, sources: [{ label: "Wikipedia (live): " + s.title, url: s.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${pg.key}` }] };
+      }
+    } catch {}
+  }
+  return null;
+}
+
+/* ---------- Conversation memory: the last few turns go with each question ---------- */
+function historyFor(chat) {
+  const out = [], m = chat ? chat.msgs.slice(0, -1) : [];   // everything before the question just asked
+  for (let i = 0; i + 1 < m.length; i++)
+    if (m[i].role === "user" && m[i + 1].role === "assistant" && m[i + 1].note !== "urgent" && !m[i + 1].stopped) { out.push([m[i].text, m[i + 1].text.slice(0, 400)]); i++; }
+  return out.slice(-4);
+}
+
+/* ---------- Voice: speak a question, hear the answer, simple voice commands ---------- */
+let lastSpoken = "";
+function stopSpeaking() { try { speechSynthesis.cancel(); } catch {} }
+function speak(text) {
+  if (!("speechSynthesis" in window) || !text) return;
+  stopSpeaking(); lastSpoken = text;
+  const u = new SpeechSynthesisUtterance(text.replace(/\s+/g, " ").slice(0, 1500));
+  const vs = speechSynthesis.getVoices();
+  u.voice = vs.find(v => v.lang === "en-IN") || vs.find(v => /^en[-_]/i.test(v.lang)) || null;
+  u.lang = u.voice ? u.voice.lang : "en-IN"; u.rate = 1;
+  speechSynthesis.speak(u);
+}
+function lastAnswer() { const m = current && current.msgs.filter(x => x.role === "assistant").pop(); return m ? m.text : lastSpoken; }
+const COMMANDS = [
+  [/^(start (a )?)?new chat$|^clear( the)? chat$/, () => newChat()],
+  [/^(stop|cancel|be quiet|stop talking|stop reading)$/, () => { stopSpeaking(); if (busy) worker.postMessage({ type: "stop" }); }],
+  [/^(switch to |turn on )?dark mode$/, () => { prefs.mode = "dark"; applyPrefs(); }],
+  [/^(switch to |turn on )?light mode$/, () => { prefs.mode = "light"; applyPrefs(); }],
+  [/^(read (that |it )?again|repeat( that)?|say (that|it) again|read (the )?answer)$/, () => speak(lastAnswer())],
+];
+function voiceCommand(text) {
+  const t = text.toLowerCase().replace(/[.!?,]/g, "").replace(/^(hey |ok |okay )?compass[, ]*/, "").trim();
+  const c = COMMANDS.find(([re]) => re.test(t)); if (!c) return false;
+  c[1](); return true;
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = $("mic");
+if (SR) {
+  mic.hidden = false;
+  let rec = null;
+  mic.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    stopSpeaking();
+    rec = new SR(); rec.lang = "en-IN"; rec.interimResults = true; rec.maxAlternatives = 1;
+    const before = input.value;
+    mic.classList.add("on"); mic.textContent = "⏺"; mic.setAttribute("aria-label", "Stop listening");
+    let finalText = "";
+    rec.onresult = (e) => {
+      let interim = ""; finalText = "";
+      for (const r of e.results) (r.isFinal ? (finalText += r[0].transcript) : (interim += r[0].transcript));
+      input.value = (before ? before + " " : "") + (finalText || interim); autosize(); updateSend();
+    };
+    rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") $("statusText").textContent = "Microphone is blocked for this page"; };
+    rec.onend = () => {
+      mic.classList.remove("on"); mic.textContent = "🎤"; mic.setAttribute("aria-label", "Speak"); rec = null;
+      const said = finalText.trim(); if (!said) return;
+      if (voiceCommand(said)) { input.value = before; autosize(); updateSend(); return; }
+      if (!busy) ask(input.value);
+    };
+    rec.start();
+  };
+}
+$("newBtn").onclick = () => { newChat(); document.body.classList.remove("side-open"); };
+$("themeBtn").onclick = $("themeBtn2").onclick = () => $("themes").showModal();
+$("aboutBtn").onclick = () => $("about").showModal();
+$("folderBtn").onclick = () => { $("folderNote").textContent = FS_OK ? "" : "Saving to a folder works in Chrome and Edge on a computer. In this browser, your chats and memory are kept inside the browser on this device."; $("folderPick").hidden = !FS_OK; if (rootDir) folderStatus(`Saving to the folder "${rootDir.name}".`); $("folders").showModal(); };
+$("folderPick").onclick = () => pickFolder();
+$("memoryBtn").onclick = () => { renderMemory(); $("memoryDlg").showModal(); };
+$("memClear").onclick = () => { if (confirm("Forget everything Compass remembers about you on this device?")) { memory.facts = []; memory.updated = Date.now(); store.set("memory", memory); saveMemoryFile(); renderMemory(); memCount(); } };
+memCount();
+$("onlineBtn").onclick = () => setOnline(!prefs.online);
+setOnline(prefs.online);
+$("signinBtn").onclick = $("guestChip").onclick = () => $("signin").showModal();
+$("menuBtn").onclick = () => document.body.classList.add("side-open");
+$("scrim").onclick = () => document.body.classList.remove("side-open");
+showHome(); renderHistory();
+</script>
+</body>
+</html>
