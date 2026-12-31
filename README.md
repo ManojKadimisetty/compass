@@ -1,10 +1,15 @@
-# 🧭 Compass v3.1 — an AI built and trained from scratch (website v3.2)
+# 🧭 Compass v3.1 — an AI built and trained from scratch (website v3.3)
 
 📄 **Project report:** [Compass: an AI language model trained from scratch](https://claude.ai/artifact/EVLyV28cvsCJWpj2xQz8f6)
 
 **Live:** https://manojkadimisetty.github.io/compass/
 
 Compass is a 104M-parameter language model written and trained from scratch (PyTorch, Kaggle 2× T4 GPUs) by Sai Sri Manoj Kadimisetty, running fully in your browser.
+
+**What's new in website v3.3: memory that stays on your device**
+- Whole memory: tell Compass "I work at …", "I live in …", "My name is …" or "Remember that …", or correct it ("No, … is …"). It saves the fact on your device, keeps old facts as history ("Previously worked at …"), and answers from it next time. See and delete everything under My memory
+- Chat folders: in Chrome and Edge, chats are saved as real files in a folder you choose (chats/<chat>/chat.json and summary.txt, plus whole-memory/memory.md). Reopen any chat and carry on where you stopped
+- Online mode switch (off by default): latest news and current facts from Wikipedia "In the news" and "Current events", news headlines and live Wikipedia, with sources. Only the search words leave the device
 
 **What's new in website v3.2: everyday tools**
 - Maths word problems (bills, discounts, splitting, averages, speed, interest, profit and loss, ratios, time) are worked out exactly by code, step by step

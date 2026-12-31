@@ -133,6 +133,8 @@
   .doc-item small { color: var(--muted); }
   .doc-item button { border: 0; background: none; cursor: pointer; font-size: 1em; }
   .doc-toggle { display: flex; gap: 8px; align-items: center; font-size: .9em; margin-top: 6px; }
+  .doc-item.mem span { white-space: normal; }
+  .doc-item.mem button { border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; font-size: .8em; }
   .doc-msg { font-size: .85em; color: var(--muted); min-height: 1em; }
   .src a.mine { background: var(--accent-soft); }
   .quote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 10px 10px 0; font-size: .88em; white-space: pre-wrap; }
@@ -166,6 +168,8 @@
   .kind:empty { display: none; }
   .stopped { color: var(--muted); font-size: .82em; font-style: italic; }
   .send.stop { background: var(--text); color: var(--surface); font-size: .9em; }
+  .guest.net { cursor: pointer; }
+  .guest.net.on { color: #fff; background: var(--accent); border-color: var(--accent); }
   .guest { display: inline-flex; align-items: center; gap: 6px; font-size: .84em; color: var(--muted); border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 5px 12px; box-shadow: var(--shadow); }
   .signin-opt { width: 100%; margin-top: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); border-radius: 12px; padding: 11px; font-weight: 600; cursor: not-allowed; display: flex; justify-content: center; gap: 8px; }
   .soon { font-size: .72em; font-weight: 700; background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 1px 8px; }
@@ -191,6 +195,8 @@
   <button class="new" id="newBtn">＋ New chat</button>
   <div class="section">Recent chats</div>
   <div class="history" id="history"></div>
+  <button class="side-btn" id="folderBtn"><span class="ic">💾</span><span class="lbl">Save chats to a folder</span></button>
+  <button class="side-btn" id="memoryBtn"><span class="ic">🧠</span>My memory <span class="soon" id="memCount"></span></button>
   <button class="side-btn" id="docsBtn"><span class="ic">📁</span>My documents <span class="soon" id="docsCount"></span></button>
   <button class="side-btn" id="themeBtn2"><span class="ic">🎨</span>Themes</button>
   <button class="side-btn" id="aboutBtn"><span class="ic">ℹ️</span>About Compass</button>
@@ -203,6 +209,7 @@
     <button class="menu" id="menuBtn" aria-label="Menu">☰</button>
     <span class="status"><span class="dot" id="dot"></span><span id="statusText">Loading Compass…</span></span>
     <span class="spacer"></span>
+    <button class="guest net" id="onlineBtn" title="Offline: everything stays on this device">📴 Offline</button>
     <button class="guest" id="guestChip" title="You are using Compass as a guest">👤 Guest</button>
     <button class="icon-btn" id="themeBtn">🎨 <span class="txt">Theme</span></button>
   </div>
@@ -255,6 +262,29 @@
   <div class="doc-list" id="docList"></div>
   <label class="doc-toggle"><input type="checkbox" id="docUse" checked> Answer from my documents when they match</label>
   <p class="doc-msg" id="docMsg"></p>
+  <form method="dialog"><button class="done">Done</button></form>
+</dialog>
+
+<dialog id="folders">
+  <h3>💾 Chats on this computer</h3>
+  <p class="sub">Compass saves every chat as files in a folder you choose, plus a <b>whole-memory</b> file with what you've told it about yourself.
+    Nothing is uploaded. Open an old chat from the sidebar and it carries on where you stopped.</p>
+  <pre class="quote">Compass/
+├── chats/
+│   └── 2027-01-01 Your question …/   chat.json, summary.txt
+└── whole-memory/                     memory.md, memory.json</pre>
+  <p class="doc-msg" id="folderMsg"></p>
+  <p class="doc-msg" id="folderNote"></p>
+  <div class="doc-actions"><button class="doc-add" id="folderPick">📂 Choose folder</button></div>
+  <form method="dialog"><button class="done">Done</button></form>
+</dialog>
+
+<dialog id="memoryDlg">
+  <h3>🧠 My memory</h3>
+  <p class="sub">What Compass remembers about you, kept only on this device. Tell it things like "I work at …", "I live in …" or "Remember that …",
+    or correct it with "No, … is …". Ask "What do you know about me?" any time.</p>
+  <div class="doc-list" id="memList"></div>
+  <div class="doc-actions"><button class="doc-add" id="memClear">🗑️ Forget everything</button></div>
   <form method="dialog"><button class="done">Done</button></form>
 </dialog>
 
@@ -1432,7 +1462,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
 };
-const SITE_VERSION = "3.2";
+const SITE_VERSION = "3.3";
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 
@@ -1514,7 +1544,7 @@ function openChat(id) {
     if (m.note === "urgent") addNote("Compass didn't generate this reply. It's a fixed safety message.", true);
     else if (m.note) addNote(SAFETY.find(s => s.kind === m.note).note, false);
   });
-  bubble = null; renderHistory();
+  bubble = null; renderHistory(); main.scrollTop = main.scrollHeight;
 }
 function addExtras(m) {
   const b = bubble && bubble.parentElement; if (!b) return;
@@ -1556,7 +1586,7 @@ function setBubble(text, typing) {
 }
 function ask(q) {
   q = q.trim(); if (!q || !ready || busy) return;
-  if (!current) { current = { id: Date.now(), title: q.slice(0, 48), msgs: [] }; chats.push(current); chats = chats.slice(-30); }
+  if (!current) { current = { id: Date.now(), title: q.slice(0, 48), msgs: [] }; chats.push(current); chats = chats.slice(-100); }
   current.msgs.push({ role: "user", text: q });
   busy = true; updateSend();
   addMsg("user", q); bubble = addMsg("assistant", ""); setBubble("", true);
@@ -1568,8 +1598,31 @@ function ask(q) {
     busy = false; bubble = null; pendingSafety = null; updateSend(); return;
   }
   stopSpeaking();
-  worker.postMessage({ type: "ask", q, hist: historyFor(current) });
+  // Whole memory: forget on request, learn facts the user states, answer from what they taught
+  const prevAnswered = current.msgs.length > 1;
+  let fm = q.match(/^(?:please\s+)?forget (?:that |about )?(.{3,})$/i);
+  if (fm && !/^(it|everything)$/i.test(fm[1].trim())) { const n = forgetFacts(fm[1]); return replyLocal(n ? `Done. I've forgotten ${n === 1 ? "that" : n + " things"} from your memory.` : "I couldn't find that in your memory. You can see everything I remember under My memory.", "🧠 Memory"); }
+  const saved = extractFacts(q, prevAnswered).map(([k, v]) => rememberFact(k, v)).filter(Boolean);
+  if (saved.length && !IS_QUESTION.test(q)) return replyLocal("Got it. I've saved this to your memory on this device:\n" + saved.map(x => "• " + x).join("\n"), "🧠 Saved to memory");
+  const fromMem = memoryAnswer(q);
+  if (fromMem) return replyLocal(fromMem, "🧠 From your memory");
+  const toModel = () => worker.postMessage({ type: "ask", q, hist: historyFor(current) });
+  if (prefs.online && ONLINE_RE.test(q)) {
+    setBubble("Looking this up online…", true);
+    onlineAnswer(q).then(r => r ? replyLocal(r.text, "🌐 Online", r.sources) : toModel()).catch(toModel);
+    return;
+  }
+  if (!prefs.online && NEWS_GENERAL.test(q)) return replyLocal("I'm offline right now, so I can't see today's news. Tap 📴 Offline at the top to switch to 🌐 Online, then ask again. Only your search words are sent; your chats and memory stay on this device.", "📴 Offline");
+  toModel();
 }
+function replyLocal(text, kind, sources) {
+  setBubble(text, false);
+  const rec = { role: "assistant", text, kind, sources };
+  addExtras(rec); current.msgs.push(rec); store.set("chats", chats); saveChatFile(current); memCount();
+  pendingSafety = null; busy = false; bubble = null; updateSend(); input.focus();
+  if (prefs.voice === "on") speak(text);
+}
+function memCount() { const el = $("memCount"); if (el) el.textContent = memory.facts.length || ""; }
 worker.onmessage = (e) => {
   const d = e.data;
   if (d.type === "progress") {
@@ -1579,7 +1632,7 @@ worker.onmessage = (e) => {
     $("statusText").textContent = `Loading ${pct.toFixed(0)}%`;
   } else if (d.type === "ready") {
     $("brandVer").textContent = "v" + SITE_VERSION;
-    if (d.version) $("brandVer").title = "Website v" + SITE_VERSION + " (everyday tools + source first + Truth mode) · model v" + d.version;
+    if (d.version) $("brandVer").title = "Website v" + SITE_VERSION + " (memory + chat folders + online mode + everyday tools) · model v" + d.version;
     if (d.params) $("aboutSize").textContent = `${d.params < 1e6 ? "under 1" : "about " + Math.round(d.params / 1e6)} million parameters (${d.layers} transformer layers)`;
     ready = true; $("dot").classList.add("on"); $("statusText").textContent = "Compass is ready";
     document.querySelector(".loader")?.remove(); input.disabled = false; input.focus(); updateSend();
@@ -1593,7 +1646,7 @@ worker.onmessage = (e) => {
       const rec = { role: "assistant", text, note: pendingSafety ? pendingSafety.kind : undefined, sources: d.sources, kind: d.kind, stopped: d.stopped || undefined };
       addExtras(rec);
       if (pendingSafety) addNote(pendingSafety.note, false);
-      current.msgs.push(rec); store.set("chats", chats);
+      current.msgs.push(rec); store.set("chats", chats); saveChatFile(current);
       pendingSafety = null;
       busy = false; bubble = null; updateSend(); input.focus();
       if (prefs.voice === "on" && !d.stopped) speak(text);
@@ -1673,6 +1726,256 @@ $("docSave").onclick = async () => {
 $("docUse").onchange = () => { prefs.useDocs = $("docUse").checked; applyPrefs(); syncDocs(); };
 loadDocs();
 
+/* ---------- Whole memory: what the user tells Compass, kept on this device ---------- */
+const memory = Object.assign({ facts: [], updated: 0 }, store.get("memory", {}));
+const MSTOP = new Set("a an and are as at be been but by can could did do does for from had has have he her his how i if in into is it its me my no not of on or our she so than that the their them then there these they this to was we were what when where which who whom whose why will with would you your about tell please know".split(" "));
+function mTokens(t) { return (String(t).toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => !MSTOP.has(w)).map(w => w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w); }
+function clean(x) { return String(x).trim().replace(/\s+/g, " ").replace(/[.!?,;:]+$/, "").replace(/\b(now|currently|these days|right now)$/i, "").trim(); }
+function titleCase(x) { return x.replace(/\b([a-z])/g, (m, c) => c.toUpperCase()); }
+function userName() { const f = memory.facts.find(f => f.key === "name"); return f ? f.value : "You"; }
+function factText(key, value) {
+  const n = userName(), you = n === "You";
+  if (key === "name") return `Name: ${value}`;
+  if (key === "work") return `${n} ${you ? "work" : "works"} at ${value} (now)`;
+  if (key === "role") return `${n} ${you ? "work" : "works"} as ${/^[aeiou]/i.test(value) ? "an" : "a"} ${value} (now)`;
+  if (key === "home") return `${n} ${you ? "live" : "lives"} in ${value} (now)`;
+  if (key === "from") return `${n} ${you ? "are" : "is"} from ${value}`;
+  if (key.startsWith("my:")) return `${you ? "Your" : n + "'s"} ${key.slice(3)} ${/s$/.test(key) && !/ss$/.test(key) ? "are" : "is"} ${value}`;
+  const v = value.replace(/\bmy\b/gi, you ? "your" : n + "'s").replace(/\bmine\b/gi, you ? "yours" : n + "'s");
+  return v.charAt(0).toUpperCase() + v.slice(1);   // a note the user asked Compass to remember, or a correction
+}
+const PAST = { work: v => `Previously worked at ${v}`, role: v => `Previously worked as ${v}`, home: v => `Previously lived in ${v}` };
+function rememberFact(key, value) {
+  value = clean(value); if (!value || value.length > 160) return null;
+  const now = Date.now();
+  let f = memory.facts.find(x => x.key === key);
+  if (f && f.value.toLowerCase() === value.toLowerCase()) return null;            // already known
+  if (f) { f.history = f.history || []; f.history.push({ text: PAST[f.key] ? PAST[f.key](f.value) : "Before: " + f.text, time: f.time }); f.value = value; f.text = factText(key, value); f.time = now; }
+  else { f = { key, value, text: factText(key, value), time: now, history: [] }; memory.facts.push(f); }
+  if (key === "name") memory.facts.forEach(x => { if (x.key !== "name" && !x.key.startsWith("note:")) x.text = factText(x.key, x.value); });
+  memory.updated = now; store.set("memory", memory); saveMemoryFile();
+  return f.text;
+}
+function forgetFacts(what) {
+  const w = mTokens(what); if (!w.length) return 0;
+  const before = memory.facts.length;
+  memory.facts = memory.facts.filter(f => { const t = new Set(mTokens(f.text + " " + f.key)); return !(w.filter(x => t.has(x)).length / w.length >= 0.6); });
+  const n = before - memory.facts.length;
+  if (n) { memory.updated = Date.now(); store.set("memory", memory); saveMemoryFile(); }
+  return n;
+}
+const IS_QUESTION = /\?\s*$|^\s*(what|who|whom|whose|where|when|why|how|which|is|are|am|do|does|did|can|could|should|would|will|tell me|explain|define)\b/i;
+// Facts the user states about themselves, or explicitly asks Compass to remember
+function extractFacts(q, afterAnswer) {
+  const s = q.trim(), out = [];
+  let m;
+  if ((m = s.match(/^(?:please\s+)?(?:remember|note|save)(?: this)?(?: that)?[:,]?\s+(.{3,200})$/i))) { out.push(["note:" + mTokens(m[1]).join(" ").slice(0, 60), m[1]]); return out; }
+  if (afterAnswer && (m = s.match(/^(?:no|nope|wrong|incorrect|that'?s wrong|that is wrong|actually)[,.!]*\s+(.{3,200}\b(?:is|are|was|were)\b.{1,160})$/i))) { out.push(["note:" + mTokens(m[1]).join(" ").slice(0, 60), m[1]]); return out; }
+  if (IS_QUESTION.test(s)) return out;
+  if ((m = s.match(/\bmy name is ([a-z][a-z.' -]{1,40}?)(?:[.,!]|\s+and\b|$)/i)) || (m = s.match(/\bcall me ([a-z][a-z.' -]{1,30}?)(?:[.,!]|$)/i))) out.push(["name", titleCase(clean(m[1]))]);
+  if ((m = s.match(/\bi(?:'m| am)?\s+(?:currently\s+|now\s+)?(?:work|working|employed)\s+(?:at|in|for|with)\s+([^.,!?]+?)(?:\s+as\s+|[.,!?]|$)/i)) || (m = s.match(/\bmy (?:company|employer|office|workplace) is ([^.,!?]+)/i))) out.push(["work", clean(m[1])]);
+  if ((m = s.match(/\bi(?:'m| am)?\s+(?:currently\s+)?(?:work|working)\s+as\s+(?:an?\s+)?([^.,!?]+?)(?:\s+(?:at|in|for|with)\s+|[.,!?]|$)/i)) ||
+      (m = s.match(/\b(?:work|working)\s+(?:at|in|for|with)\s+[^.,!?]+?\s+as\s+(?:an?\s+)?([^.,!?]+)/i))) out.push(["role", clean(m[1])]);
+  if ((m = s.match(/\bi(?:'m| am)?\s+(?:currently\s+|now\s+)?(?:live|living|stay|staying|based)\s+in\s+([^.,!?]+)/i))) out.push(["home", clean(m[1])]);
+  if ((m = s.match(/\bi(?:'m| am) (?:originally )?from ([^.,!?]+)/i))) out.push(["from", clean(m[1])]);
+  if ((m = s.match(/^my ([a-z][a-z' ]{1,30}?) (?:is|are|was) ([^.?!]{1,80})[.!]?$/i)) && !/^(name|company|employer|office|workplace)$/i.test(m[1])) out.push(["my:" + m[1].toLowerCase(), clean(m[2])]);
+  return out;
+}
+// Answers from the user's own memory: questions about themselves, or facts they taught Compass
+function memoryAnswer(q) {
+  const s = q.toLowerCase();
+  const get = k => memory.facts.find(f => f.key === k);
+  if (/\b(what do you (know|remember) about me|what have you (saved|remembered)|show (me )?my memory)\b/.test(s))
+    return memory.facts.length ? "Here's what I remember about you:\n" + memory.facts.map(f => "• " + f.text).join("\n") : "I don't have anything in your memory yet. Tell me things like \"I work at …\" or \"Remember that …\" and I'll keep them on this device.";
+  const pairs = [[/\b(what'?s|what is) my name\b|\bwho am i\b/, "name"], [/\bwhere do i work\b|\bwhich company do i work\b|\bwhere am i working\b|\bwhat is my (company|employer|office)\b|\bwho do i work for\b/, "work"],
+                 [/\bwhat (is my (job|role)|do i do( for (a )?living)?)\b/, "role"], [/\bwhere do i (live|stay)\b|\bwhere am i (living|staying|based)\b/, "home"], [/\bwhere am i from\b/, "from"]];
+  for (const [re, k] of pairs) if (re.test(s)) { const f = get(k); return f ? f.text.replace(/^Name: /, "Your name is ") + (f.history && f.history.length ? `\n(${f.history.map(h => h.text).join("; ")})` : "") : null; }
+  if (!IS_QUESTION.test(q)) return null;
+  const qt = mTokens(q); if (qt.length < 1) return null;
+  let best = null, bs = 0;
+  for (const f of memory.facts) {
+    const ft = new Set(mTokens(f.text + " " + f.key.replace(/^(my|note):/, " ")));
+    const hit = qt.filter(w => ft.has(w)).length, sc = hit / qt.length;
+    if (hit >= Math.min(2, qt.length) && sc > bs) { bs = sc; best = f; }
+  }
+  return best && bs >= 0.6 ? best.text : null;
+}
+function memoryMarkdown() {
+  const d = t => new Date(t).toLocaleString();
+  return `# Compass memory\n\nKept only on this device. Last updated ${d(memory.updated || Date.now())}.\n\n` +
+    memory.facts.map(f => `- ${f.text}  _(saved ${d(f.time)})_` + (f.history || []).map(h => `\n  - ${h.text}`).join("")).join("\n") + "\n";
+}
+
+/* ---------- Chat folders: chats and memory saved as real files in a folder the user picks ---------- */
+const fsStore = {
+  async db() { return this._db || (this._db = await new Promise((res, rej) => { const r = indexedDB.open("compass-fs", 1); r.onupgradeneeded = () => r.result.createObjectStore("h"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  async get(k) { const db = await this.db(); return new Promise(res => { const r = db.transaction("h").objectStore("h").get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); },
+  async set(k, v) { const db = await this.db(); return new Promise(res => { const t = db.transaction("h", "readwrite"); t.objectStore("h").put(v, k); t.oncomplete = res; t.onerror = res; }); },
+};
+let rootDir = null;
+const FS_OK = "showDirectoryPicker" in window;
+function safeName(t) { return String(t).replace(/[\\/:*?"<>|#%&{}$!'@+`=]/g, "").replace(/\s+/g, " ").trim().slice(0, 40) || "Chat"; }
+function chatFolderName(c) { if (!c.folder) { const d = new Date(c.id); c.folder = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${safeName(c.title)} ${String(c.id).slice(-4)}`; } return c.folder; }
+async function writeFile(dir, name, text) { const fh = await dir.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(text); await w.close(); }
+function chatSummary(c) {
+  const turns = c.msgs.filter(m => m.role === "user").length;
+  const last = c.msgs.slice(-4).map(m => (m.role === "user" ? "You: " : "Compass: ") + m.text.replace(/\s+/g, " ").slice(0, 200)).join("\n");
+  return `${c.title}\nStarted: ${new Date(c.id).toLocaleString()}\nQuestions asked: ${turns}\n\nWhere it stopped:\n${last}\n`;
+}
+async function saveChatFile(c) {
+  if (!rootDir || !c) return;
+  try {
+    const chatsDir = await rootDir.getDirectoryHandle("chats", { create: true });
+    const dir = await chatsDir.getDirectoryHandle(chatFolderName(c), { create: true });
+    await writeFile(dir, "chat.json", JSON.stringify(c, null, 1));
+    await writeFile(dir, "summary.txt", chatSummary(c));
+  } catch (e) { folderStatus("Couldn't save to the folder: " + e.message); }
+}
+async function saveMemoryFile() {
+  if (!rootDir) return;
+  try {
+    const dir = await rootDir.getDirectoryHandle("whole-memory", { create: true });
+    await writeFile(dir, "memory.md", memoryMarkdown());
+    await writeFile(dir, "memory.json", JSON.stringify(memory, null, 1));
+  } catch (e) { folderStatus("Couldn't save memory: " + e.message); }
+}
+async function loadFromFolder() {
+  // Chats saved in the folder come back into the chat list; the newer copy of each chat wins
+  try {
+    const chatsDir = await rootDir.getDirectoryHandle("chats", { create: true });
+    for await (const [, h] of chatsDir.entries()) {
+      if (h.kind !== "directory") continue;
+      try { const f = await (await h.getFileHandle("chat.json")).getFile(); const c = JSON.parse(await f.text());
+        const mine = chats.find(x => x.id === c.id);
+        if (!mine) chats.push(c); else if ((c.msgs || []).length > mine.msgs.length) Object.assign(mine, c);
+      } catch {}
+    }
+    chats.sort((a, b) => a.id - b.id); store.set("chats", chats.slice(-100));
+    try { const mf = await (await (await rootDir.getDirectoryHandle("whole-memory")).getFileHandle("memory.json")).getFile(); const m = JSON.parse(await mf.text());
+      if ((m.updated || 0) > (memory.updated || 0)) { memory.facts = m.facts || []; memory.updated = m.updated; store.set("memory", memory); } } catch {}
+    for (const c of chats) await saveChatFile(c);
+    await saveMemoryFile();
+    renderHistory();
+  } catch (e) { folderStatus("Couldn't read the folder: " + e.message); }
+}
+function folderStatus(t) { const el = $("folderMsg"); if (el) el.textContent = t; }
+function folderButton() {
+  const b = $("folderBtn"); if (!b) return;
+  b.querySelector(".lbl").textContent = !FS_OK ? "Chats saved in this browser" : rootDir ? "Saving to: " + rootDir.name : "Save chats to a folder";
+}
+async function pickFolder() {
+  if (!FS_OK) { $("folders").showModal(); return; }
+  try {
+    const saved = await fsStore.get("root");
+    if (saved && !rootDir && (await saved.requestPermission({ mode: "readwrite" })) === "granted") rootDir = saved;
+    else rootDir = await window.showDirectoryPicker({ id: "compass", mode: "readwrite", startIn: "documents" });
+    await fsStore.set("root", rootDir); folderButton(); await loadFromFolder();
+    folderStatus(`Chats and memory are being saved in the folder "${rootDir.name}".`);
+  } catch (e) { if (e.name !== "AbortError") folderStatus("Couldn't open the folder: " + e.message); }
+}
+(async () => { // reconnect silently if the browser still allows it; otherwise one click on the button restores it
+  if (!FS_OK) { folderButton(); return; }
+  try { const saved = await fsStore.get("root"); if (saved && (await saved.queryPermission({ mode: "readwrite" })) === "granted") { rootDir = saved; await loadFromFolder(); } } catch {}
+  folderButton();
+})();
+
+/* ---------- Memory panel ---------- */
+function renderMemory() {
+  const list = $("memList");
+  list.innerHTML = memory.facts.length ? "" : `<p class="doc-msg">Nothing saved yet. Try telling Compass "I work at …", "I live in …" or "Remember that …".</p>`;
+  memory.facts.slice().reverse().forEach(f => {
+    const row = document.createElement("div"); row.className = "doc-item mem";
+    const t = document.createElement("span"); t.textContent = f.text + ((f.history || []).length ? `  (${f.history.map(h => h.text).join("; ")})` : "");
+    const del = document.createElement("button"); del.textContent = "Forget"; del.title = "Forget";
+    del.onclick = () => { memory.facts = memory.facts.filter(x => x !== f); memory.updated = Date.now(); store.set("memory", memory); saveMemoryFile(); renderMemory(); };
+    row.append(t, del); list.appendChild(row);
+  });
+}
+
+/* ---------- Online mode: live news and current facts, looked up only when the switch is on ----------
+   Only the search words leave the device; chats and memory never do. Sources: Wikipedia "In the news",
+   Wikipedia "Current events", the GDELT news index and Wikipedia search, all read straight from the browser. */
+const ONLINE_RE = /\b(news|headlines?|latest|today'?s?|tonight|yesterday|this week|right now|currently|current|recent(ly)?|happening|update on|score|who won|live|20(2[6-9]|3\d))\b/i;
+const NEWS_GENERAL = /^\s*(what'?s|what is|tell me|give me|show me|any)?\s*(the\s+)?(latest|today'?s|top|recent|current)?\s*(news|headlines|happening|happening today|news today)(\s+today)?\s*\??$/i;
+function setOnline(on) {
+  prefs.online = !!on; applyPrefs();
+  const b = $("onlineBtn"); if (!b) return;
+  b.textContent = prefs.online ? "🌐 Online" : "📴 Offline";
+  b.classList.toggle("on", prefs.online);
+  b.title = prefs.online ? "Online: Compass looks up the latest news and current facts (only your search words are sent)" : "Offline: everything stays on this device";
+}
+async function getJson(url, ms = 9000) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); } finally { clearTimeout(t); }
+}
+const strip = h => String(h || "").replace(/<[^>]+>/g, "").replace(/&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// Wikipedia's daily "Current events" pages: dated, sourced news items, readable from the browser
+async function currentEvents(days) {
+  const out = [];
+  for (let back = 0; back < days; back++) {
+    const d = new Date(Date.now() - back * 864e5);
+    try {
+      const j = await getJson(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(`Portal:Current_events/${d.getFullYear()}_${MONTHS[d.getMonth()]}_${d.getDate()}`)}&prop=text&format=json&origin=*`, 7000);
+      if (!j.parse) continue;
+      const doc = new DOMParser().parseFromString(j.parse.text["*"], "text/html");
+      for (const li of doc.querySelectorAll("li")) {
+        if (li.querySelector("ul")) continue;
+        const t = li.textContent.replace(/\s+/g, " ").trim();
+        if (t.length > 40) out.push({ text: t, date: d });
+      }
+    } catch {}
+  }
+  return out;
+}
+function topicOf(q) {
+  return q.replace(/[?!.]+$/, "").replace(/\b(what'?s|what is|what are|tell me|give me|show me|any|the|latest|recent|current|currently|today'?s?|news|headlines?|updates?|update on|on|about|regarding|happening|with|in|right now|this week|please)\b/gi, " ").replace(/\s+/g, " ").trim();
+}
+async function onlineAnswer(q) {
+  const day = new Date(), p = n => String(n).padStart(2, "0");
+  if (NEWS_GENERAL.test(q)) {
+    for (let back = 0; back < 3; back++) {
+      const d = new Date(day - back * 864e5);
+      try {
+        const j = await getJson(`https://api.wikimedia.org/feed/v1/wikipedia/en/featured/${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())}`);
+        const items = (j.news || []).map(n => strip(n.story)).filter(Boolean).slice(0, 6);
+        if (items.length) return { text: `Top news (Wikipedia "In the news", ${d.toDateString()}):\n` + items.map(x => "• " + x).join("\n"),
+          sources: [{ label: "Wikipedia: In the news", url: "https://en.wikipedia.org/wiki/Portal:Current_events" }] };
+      } catch {}
+    }
+  }
+  const topic = topicOf(q);
+  if (topic.length >= 3) {
+    // 1. Dated news items from Wikipedia's Current events pages (past 10 days) that mention the topic
+    try {
+      const words = topic.toLowerCase().split(/\s+/).filter(w => w.length > 2 && !["and", "the", "for", "from", "with", "what", "who", "how", "india", "indian"].includes(w));
+      const hits = (await currentEvents(10)).filter(e => { const t = e.text.toLowerCase(); return words.filter(w => t.includes(w)).length >= Math.max(1, Math.ceil(words.length * 0.6)); }).slice(0, 5);
+      if (hits.length) return { text: `Latest news about "${topic}":\n` + hits.map(e => `• ${e.date.toDateString().slice(4, 10)}: ${e.text}`).join("\n"),
+        sources: [{ label: "Wikipedia: Current events", url: "https://en.wikipedia.org/wiki/Portal:Current_events" }] };
+    } catch {}
+    // 2. Headlines from news sites (GDELT news index)
+    try {
+      const j = await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent((/\s/.test(topic) ? `"${topic}"` : topic) + " sourcelang:english")}&mode=artlist&format=json&maxrecords=8&sort=datedesc&timespan=7d`);
+      const seen = new Set(), arts = [];
+      for (const a of j.articles || []) { const t = strip(a.title); const k = t.toLowerCase().slice(0, 60); if (t && !seen.has(k)) { seen.add(k); arts.push(a); } if (arts.length >= 5) break; }
+      if (arts.length) {
+        const when = s => s ? `${s.slice(6, 8)}/${s.slice(4, 6)}` : "";
+        return { text: `Latest headlines about "${topic}" from the past week:\n` + arts.map(a => `• ${strip(a.title)} (${a.domain}${a.seendate ? ", " + when(a.seendate) : ""})`).join("\n") + "\n\nThese are headlines from news sites; open a source to read the full story.",
+          sources: arts.map(a => ({ label: a.domain, url: a.url })) };
+      }
+    } catch {}
+    try {
+      const j = await getJson(`https://en.wikipedia.org/w/rest.php/v1/search/page?q=${encodeURIComponent(topic)}&limit=1`);
+      const pg = j.pages && j.pages[0];
+      if (pg) {
+        const s = await getJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pg.key)}`);
+        if (s.extract) return { text: `I couldn't find fresh news about "${topic}" from the past few days. Here's the latest background from Wikipedia:\n${s.extract}`, sources: [{ label: "Wikipedia (live): " + s.title, url: s.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${pg.key}` }] };
+      }
+    } catch {}
+  }
+  return null;
+}
+
 /* ---------- Conversation memory: the last few turns go with each question ---------- */
 function historyFor(chat) {
   const out = [], m = chat ? chat.msgs.slice(0, -1) : [];   // everything before the question just asked
@@ -1736,6 +2039,13 @@ if (SR) {
 $("newBtn").onclick = () => { newChat(); document.body.classList.remove("side-open"); };
 $("themeBtn").onclick = $("themeBtn2").onclick = () => $("themes").showModal();
 $("aboutBtn").onclick = () => $("about").showModal();
+$("folderBtn").onclick = () => { $("folderNote").textContent = FS_OK ? "" : "Saving to a folder works in Chrome and Edge on a computer. In this browser, your chats and memory are kept inside the browser on this device."; $("folderPick").hidden = !FS_OK; if (rootDir) folderStatus(`Saving to the folder "${rootDir.name}".`); $("folders").showModal(); };
+$("folderPick").onclick = () => pickFolder();
+$("memoryBtn").onclick = () => { renderMemory(); $("memoryDlg").showModal(); };
+$("memClear").onclick = () => { if (confirm("Forget everything Compass remembers about you on this device?")) { memory.facts = []; memory.updated = Date.now(); store.set("memory", memory); saveMemoryFile(); renderMemory(); memCount(); } };
+memCount();
+$("onlineBtn").onclick = () => setOnline(!prefs.online);
+setOnline(prefs.online);
 $("signinBtn").onclick = $("guestChip").onclick = () => $("signin").showModal();
 $("menuBtn").onclick = () => document.body.classList.add("side-open");
 $("scrim").onclick = () => document.body.classList.remove("side-open");

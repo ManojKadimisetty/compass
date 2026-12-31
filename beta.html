@@ -1948,7 +1948,7 @@ async function onlineAnswer(q) {
   if (topic.length >= 3) {
     // 1. Dated news items from Wikipedia's Current events pages (past 10 days) that mention the topic
     try {
-      const words = topic.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+      const words = topic.toLowerCase().split(/\s+/).filter(w => w.length > 2 && !["and", "the", "for", "from", "with", "what", "who", "how", "india", "indian"].includes(w));
       const hits = (await currentEvents(10)).filter(e => { const t = e.text.toLowerCase(); return words.filter(w => t.includes(w)).length >= Math.max(1, Math.ceil(words.length * 0.6)); }).slice(0, 5);
       if (hits.length) return { text: `Latest news about "${topic}":\n` + hits.map(e => `• ${e.date.toDateString().slice(4, 10)}: ${e.text}`).join("\n"),
         sources: [{ label: "Wikipedia: Current events", url: "https://en.wikipedia.org/wiki/Portal:Current_events" }] };
