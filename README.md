@@ -16,7 +16,12 @@ Compass is a GPT-style language model that I, **Sai Sri Manoj Kadimisetty**, wro
 - Follow-up questions ("Where was he born?"), a WordNet dictionary, hand-checked quick facts (countries, Indian state capitals, abbreviations)
 - **Online mode** (on by default, one click to switch off): today's news and current events from Wikipedia. Only the search words leave the device
 
-**Live answers for things that change** *(new in v3.7, Online mode)*
+**Faster, hands-free, and tools** *(new in v3.8)*
+- Runs on the graphics chip with WebGPU when the browser has it (13.6 ms per token instead of 130.7 ms on the author's laptop), after checking its numbers match the CPU
+- Talk mode: talk hands-free and interrupt Compass any time; on-device speech-to-text where the browser offers it, and a clear ask before using an online speech service
+- Tools: agents (saved lists of questions, like "run film night for RRR"), plugins that can only hold answers, word lists and agents (see [plugins/](plugins/)), and a website builder that makes a one-file site
+
+**Live answers for things that change** *(v3.7, Online mode)*
 - **Who holds a post**: PM, President, chief ministers, governors, mayors, RBI Governor, CEOs and founders, read live from Wikidata and double-checked against each person's own record so out-of-date holders are dropped
 - **People**: age, birthday, birthplace ("how old is Virat Kohli")
 - **Cinema**: director, cast, music director, producer, writer, release date, length and box office of any film ("who directed RRR", "cast of Pushpa 2", "music director of Devara"), with Indian films preferred when names clash
@@ -105,6 +110,7 @@ Test sets are in [tests/](tests/).
 
 | Version | Highlights |
 |---|---|
+| 3.8 | WebGPU engine (about 10× faster where the browser supports it, checked against the CPU first), Talk mode you can interrupt, Tools: agents, data-only plugins, website builder |
 | 3.7 | Live answers (posts, people, films, sports winners, currency), follow-ups, sports and cinema knowledge, thesaurus, safety refusals |
 | 3.6 | The Vault: locked, encrypted chats with picture password, safe dial, pattern, password or fingerprint |
 | 3.5 | Typo fixing, chat shorthand, slang meanings, world clock, city distances |
