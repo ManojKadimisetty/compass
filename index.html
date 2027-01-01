@@ -46,26 +46,50 @@
   button { font: inherit; color: inherit; cursor: pointer; }
 
   /* ---------- Sidebar ---------- */
-  aside { width: 268px; flex: 0 0 268px; background: var(--surface); border-right: 1px solid var(--line);
-    display: flex; flex-direction: column; padding: 16px 12px; gap: 8px; transition: transform .25s; z-index: 20; }
-  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 12px; }
-  .brand .mark { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 21px;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: var(--shadow); }
-  .brand b { font-size: 1.12em; display: block; line-height: 1.1; }
-  .brand small { color: var(--muted); font-size: .76em; }
-  .new { display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px;
-    background: var(--accent); color: #fff; padding: 11px; font-weight: 600; box-shadow: var(--shadow); }
-  .new:hover { filter: brightness(1.07); }
-  .section { font-size: .74em; font-weight: 700; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; padding: 14px 8px 4px; }
-  .history { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-  .history button { text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 10px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .92em; }
-  .history button:hover { background: var(--surface-2); }
-  .history button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  .history .empty { color: var(--muted); font-size: .86em; padding: 6px 10px; }
-  .side-btn { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 10px; border-radius: 10px; text-align: left; }
+  aside { width: 272px; flex: 0 0 272px; background: var(--surface); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; padding: 14px 10px 10px; gap: 6px; transition: transform .25s; z-index: 20; }
+  .i { width: 18px; height: 18px; flex: 0 0 18px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px 10px; }
+  .brand .mark { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 19px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+  .brand b { font-size: 1.05em; display: block; line-height: 1.1; }
+  .brand small { color: var(--muted); font-size: .74em; }
+  .new { display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--surface-2); color: var(--text); padding: 9px; font-weight: 600; font-size: .92em; }
+  .new:hover { border-color: var(--accent); color: var(--accent); }
+  .chat-search { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; color: var(--muted); }
+  .chat-search:focus-within { background: var(--surface-2); }
+  .chat-search input { border: 0; background: none; outline: none; color: var(--text); font: inherit; font-size: .9em; width: 100%; }
+  .history { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; margin: 0 -4px; padding: 0 4px;
+    scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .history:hover { scrollbar-color: var(--line) transparent; }
+  .history::-webkit-scrollbar { width: 6px; } .history::-webkit-scrollbar-thumb { background: transparent; border-radius: 6px; }
+  .history:hover::-webkit-scrollbar-thumb { background: var(--line); }
+  .grp { font-size: .72em; font-weight: 600; color: var(--muted); padding: 12px 10px 4px; }
+  .chat-row { position: relative; display: flex; align-items: center; border-radius: 8px; }
+  .chat-row:hover { background: var(--surface-2); }
+  .chat-row.active { background: var(--accent-soft); }
+  .chat-row > button.open { flex: 1; min-width: 0; text-align: left; border: 0; background: none; padding: 8px 10px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; font-size: .9em; color: inherit; }
+  .chat-row.active > button.open { color: var(--accent); font-weight: 600; }
+  .chat-row > button.del { border: 0; background: none; color: var(--muted); padding: 6px 8px; opacity: 0; display: grid; place-items: center; }
+  .chat-row:hover > button.del, .chat-row.active > button.del { opacity: 1; } .chat-row > button.del:hover { color: #e5484d; }
+  .chat-row > button.del .i { width: 15px; height: 15px; }
+  .history .empty { color: var(--muted); font-size: .86em; padding: 10px; }
+  .account { position: relative; border-top: 1px solid var(--line); padding-top: 8px; }
+  .acct-btn { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 8px; border-radius: 10px; text-align: left; color: var(--text); }
+  .acct-btn:hover, .acct-btn[aria-expanded="true"] { background: var(--surface-2); }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .9em; color: #fff;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); flex: 0 0 32px; }
+  .who-n { flex: 1; min-width: 0; line-height: 1.2; } .who-n b { font-size: .9em; display: block; } .who-n small { color: var(--muted); font-size: .74em; }
+  .acct-menu { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; padding: 6px; box-shadow: 0 12px 32px rgba(0,0,0,.28); display: flex; flex-direction: column; gap: 1px; }
+  .acct-menu[hidden] { display: none; }
+  .acct-menu .sep { height: 1px; background: var(--line); margin: 4px 6px; }
+  .side-btn { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 8px 10px; border-radius: 8px; text-align: left; font-size: .9em; color: var(--text); }
   .side-btn:hover { background: var(--surface-2); }
-  .side-btn .ic { width: 30px; height: 30px; border-radius: 9px; background: var(--accent-soft); display: grid; place-items: center; }
+  .side-btn .i { color: var(--muted); }
+  .count { margin-left: auto; font-size: .78em; color: var(--muted); } .count:empty { display: none; }
 
   /* ---------- Main ---------- */
   .app { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -193,15 +217,21 @@
 <body>
 <aside id="side">
   <div class="brand"><div class="mark">🧭</div><div><b>Compass <span class="kind" id="brandVer"></span></b><small>Find your direction</small></div></div>
-  <button class="new" id="newBtn">＋ New chat</button>
-  <div class="section">Recent chats</div>
+  <button class="new" id="newBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
+  <label class="chat-search"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="chatSearch" placeholder="Search chats" autocomplete="off"></label>
   <div class="history" id="history"></div>
-  <button class="side-btn" id="folderBtn"><span class="ic">💾</span><span class="lbl">Save chats to a folder</span></button>
-  <button class="side-btn" id="memoryBtn"><span class="ic">🧠</span>My memory <span class="soon" id="memCount"></span></button>
-  <button class="side-btn" id="docsBtn"><span class="ic">📁</span>My documents <span class="soon" id="docsCount"></span></button>
-  <button class="side-btn" id="themeBtn2"><span class="ic">🎨</span>Themes</button>
-  <button class="side-btn" id="aboutBtn"><span class="ic">ℹ️</span>About Compass</button>
-  <button class="side-btn" id="signinBtn"><span class="ic">👤</span>Sign in <span class="soon">Soon</span></button>
+  <div class="account">
+    <div class="acct-menu" id="acctMenu" hidden>
+      <button class="side-btn" id="folderBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h8V3M7 21v-7h10v7"/></svg><span class="lbl">Save chats to a folder</span></button>
+      <button class="side-btn" id="memoryBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3v.2A3 3 0 0 0 4 10a3 3 0 0 0 1 2.2A3 3 0 0 0 6 17a3 3 0 0 0 3 3V4zM15 4a3 3 0 0 1 3 3v.2A3 3 0 0 1 20 10a3 3 0 0 1-1 2.2A3 3 0 0 1 18 17a3 3 0 0 1-3 3V4z"/></svg>My memory <span class="count" id="memCount"></span></button>
+      <button class="side-btn" id="docsBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>My documents <span class="count" id="docsCount"></span></button>
+      <button class="side-btn" id="themeBtn2"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21a2 2 0 0 1 0-4h1.5a2.5 2.5 0 0 0 0-5"/></svg>Themes</button>
+      <div class="sep"></div>
+      <button class="side-btn" id="aboutBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About Compass</button>
+      <button class="side-btn" id="signinBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Sign in <span class="soon">Soon</span></button>
+    </div>
+    <button class="acct-btn" id="acctBtn" aria-expanded="false" aria-haspopup="menu"><span class="avatar">G</span><span class="who-n"><b>Guest</b><small>Chats stay on this device</small></span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+  </div>
 </aside>
 <div class="scrim" id="scrim"></div>
 
@@ -1463,7 +1493,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
 };
-const SITE_VERSION = "3.3.1";
+const SITE_VERSION = "3.3.2";
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 
@@ -1516,14 +1546,24 @@ let chats = store.get("chats", []), current = null, ready = false, busy = false,
 const chatEl = $("chat"), input = $("input"), send = $("send"), main = $("main");
 
 function renderHistory() {
-  const h = $("history");
-  h.innerHTML = chats.length ? "" : `<div class="empty">Your chats will appear here.</div>`;
-  chats.slice().reverse().forEach(c => {
-    const b = document.createElement("button");
-    b.textContent = c.title; b.className = current && c.id === current.id ? "active" : "";
+  const h = $("history"), q = ($("chatSearch")?.value || "").trim().toLowerCase();
+  const list = chats.slice().reverse().filter(c => !q || c.title.toLowerCase().includes(q) || c.msgs.some(m => m.text.toLowerCase().includes(q)));
+  h.innerHTML = list.length ? "" : `<div class="empty">${q ? "No chats match your search." : "Your chats will appear here."}</div>`;
+  const day = 864e5, start = new Date(); start.setHours(0, 0, 0, 0);
+  const group = c => { const t = c.msgs.length ? (c.updated || c.id) : c.id; return t >= +start ? "Today" : t >= start - day ? "Yesterday" : t >= start - 7 * day ? "Previous 7 days" : t >= start - 30 * day ? "Previous 30 days" : "Older"; };
+  let last = "";
+  for (const c of list) {
+    const g = group(c);
+    if (g !== last) { const el = document.createElement("div"); el.className = "grp"; el.textContent = g; h.appendChild(el); last = g; }
+    const row = document.createElement("div"); row.className = "chat-row" + (current && c.id === current.id ? " active" : "");
+    const b = document.createElement("button"); b.className = "open"; b.textContent = c.title; b.title = c.title;
     b.onclick = () => { if (!busy) { openChat(c.id); document.body.classList.remove("side-open"); } };
-    h.appendChild(b);
-  });
+    const del = document.createElement("button"); del.className = "del"; del.title = "Delete chat"; del.setAttribute("aria-label", "Delete chat");
+    del.innerHTML = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    del.onclick = (e) => { e.stopPropagation(); if (busy || !confirm(`Delete "${c.title}" from this device?`)) return;
+      chats = chats.filter(x => x.id !== c.id); store.set("chats", chats); if (current && current.id === c.id) { current = null; showHome(); } renderHistory(); };
+    row.append(b, del); h.appendChild(row);
+  }
 }
 function showHome() {
   chatEl.innerHTML = `
@@ -1648,7 +1688,7 @@ worker.onmessage = (e) => {
       const rec = { role: "assistant", text, note: pendingSafety ? pendingSafety.kind : undefined, sources: d.sources, kind: d.kind, stopped: d.stopped || undefined };
       addExtras(rec);
       if (pendingSafety) addNote(pendingSafety.note, false);
-      current.msgs.push(rec); store.set("chats", chats); saveChatFile(current);
+      current.msgs.push(rec); current.updated = Date.now(); store.set("chats", chats); saveChatFile(current);
       pendingSafety = null;
       busy = false; bubble = null; updateSend(); input.focus();
       if (prefs.voice === "on" && !d.stopped) speak(text);
@@ -2050,6 +2090,13 @@ $("onlineBtn").onclick = () => { prefs.onlineSet = true; setOnline(!prefs.online
 setOnline(prefs.online);
 $("signinBtn").onclick = $("guestChip").onclick = () => $("signin").showModal();
 $("menuBtn").onclick = () => document.body.classList.add("side-open");
+const acctMenu = $("acctMenu"), acctBtn = $("acctBtn");
+function setAcct(open) { acctMenu.hidden = !open; acctBtn.setAttribute("aria-expanded", open); }
+acctBtn.onclick = (e) => { e.stopPropagation(); setAcct(acctMenu.hidden); };
+acctMenu.addEventListener("click", () => setAcct(false));
+document.addEventListener("click", (e) => { if (!acctMenu.hidden && !e.target.closest(".account")) setAcct(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") setAcct(false); });
+$("chatSearch").addEventListener("input", renderHistory);
 $("scrim").onclick = () => document.body.classList.remove("side-open");
 showHome(); renderHistory();
 /* ---------- Always run the latest version: reload once if the website has been updated since this copy was cached ---------- */
