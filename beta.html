@@ -1818,7 +1818,7 @@ function rewriteTask(q) {
 function howTo(q, F) {
   if (!F || !F.howto) return null;
   const s = q.toLowerCase();
-  if (!/^\s*(how (do|can|should) (i|we)\b|how to|what are the steps|steps to|tips (for|to)|ways to|best way to)/.test(s) && !/\b(got|was|been|is|has been) hacked\b/.test(s)) return null;
+  if (!/^\s*(how (do|can|should) (i|we)\b|how to|what are the steps|steps to|tips (for|to)|ways to|best way to)/.test(s) && !/\b(got|was|been|is|has been) hacked\b|\b(lost|misplaced) my (phone|mobile)\b|\b(phone|mobile) (got |was )?(stolen|lost)\b/.test(s)) return null;
   const want = new Set(kTokens(s).filter(w => !["make", "step", "way", "best", "tip", "use", "get", "do", "start"].includes(w)));
   let best = null, bs = 0;
   for (const g of F.howto) {
@@ -4639,7 +4639,7 @@ async function attrFact(ask) {
     return { text: `${nm}'s net worth was about ${money}${when ? ` (as of ${when})` : ""}. Net worth changes with share prices, so today's figure may be quite different.${end}`, sources: src };
   }
   if (ask.p === "P2048") { const cm = unit === "Q11573" ? amt * 100 : unit === "Q174728" ? amt : amt; return { text: `${nm} is about ${Math.round(cm)} cm tall (${Math.floor(cm / 30.48)} ft ${Math.round((cm / 2.54) % 12)} in).${end}`, sources: src }; }
-  if (ask.p === "P1082") return { text: `${nm} had a population of about ${amt >= 1e7 ? (amt / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 1 }) + " crore (" + (amt >= 1e9 ? (amt / 1e9).toFixed(2) + " billion" : (amt / 1e6).toFixed(1) + " million") + ")" : amt >= 1e5 ? (amt / 1e5).toLocaleString("en-IN", { maximumFractionDigits: 1 }) + " lakh" : amt.toLocaleString("en-IN")}${when ? ` (${when})` : ""}.${/\b(19|20)\d\d\b/.test(when) && +when.slice(-4) <= 2011 ? " That's the 2011 census; India's next census figures will be higher." : ""}${end}`, sources: src };
+  if (ask.p === "P1082") return { text: `${nm} had a population of about ${amt >= 1e7 ? (amt / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 1 }) + " crore (" + (amt >= 1e9 ? (amt / 1e9).toFixed(2) + " billion" : (amt / 1e6).toFixed(1) + " million") + ")" : amt >= 1e5 ? (amt / 1e5).toLocaleString("en-IN", { maximumFractionDigits: 1 }) + " lakh" : amt.toLocaleString("en-IN")}${when ? ` (${when})` : ""}.${/\b(19|20)\d\d\b/.test(when) && +when.slice(-4) <= 2011 ? " That's the 2011 census; India's next census figures will be higher." : /\b(19|20)\d\d\b/.test(when) && +when.slice(-4) <= new Date().getFullYear() - 3 ? ` That's the newest figure Wikidata has, from ${when.slice(-4)}; today's number is likely higher.${/^india$/i.test(nm) ? " India is now estimated at about 145 crore (1.45 billion)." : ""}` : ""}${end}`, sources: src };
   if (ask.p === "P2046") return { text: `${nm} covers about ${amt.toLocaleString("en-IN")} square kilometres.${end}`, sources: src };
   return null;
 }
