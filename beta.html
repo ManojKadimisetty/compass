@@ -1048,12 +1048,12 @@ function sportsAnswer(s, F) {
     const who = ALIAS[team(m[1])] || team(m[1]);
     const lines = keys.map(k => { const yrs = Object.entries(W[k].w).filter(([, t]) => team(t).startsWith(who) || team(t) === who).map(([y]) => y); return yrs.length ? `${W[k].name}: ${yrs.length} (${yrs.join(", ")})` : null; }).filter(Boolean);
     const name = who.replace(/\b[a-z]/g, c => c.toUpperCase());
-    if (lines.length) return `${name} has won:\n` + lines.map(x => "• " + x).join("\n") + (keys.includes("ipl") || keys.includes("t20") || keys.includes("fifa") ? "\n(Kept on this device up to 2025. With Online on, ask about a newer season by its year.)" : "");
-    return `I don't have a title for ${name} in my list${keys.length === 1 ? " of " + W[keys[0]].name + " winners" : ""} (kept up to 2025).`;
+    if (lines.length) return `${name} has won:\n` + lines.map(x => "• " + x).join("\n") + (keys.includes("ipl") || keys.includes("t20") || keys.includes("fifa") ? "\n(From the list kept on this device. With Online on, ask about a newer season by its year.)" : "");
+    return `I don't have a title for ${name} in my list${keys.length === 1 ? " of " + W[keys[0]].name + " winners" : ""} (kept on this device). With Online on, ask about a specific season by its year.`;
   }
   // "list of IPL winners" / "all world cup winners"
   if (/\b(list|all|winners list|list of winners|every)\b/.test(s) && /\bwinners?\b/.test(s)) {
-    return keys.map(k => `${W[k].full} winners:\n` + Object.entries(W[k].w).map(([y, t]) => `${y}: ${t}`).join("\n")).join("\n\n") + "\n\n(Kept on this device up to 2025.)";
+    return keys.map(k => `${W[k].full} winners:\n` + Object.entries(W[k].w).map(([y, t]) => `${y}: ${t}`).join("\n")).join("\n\n") + "\n\n(Kept on this device. With Online on, ask about a newer season by its year.)";
   }
   return null;
 }
@@ -3951,7 +3951,7 @@ async function winnerFact(ask) {
       try {
         const j = await getJson("https://en.wikipedia.org/w/api.php?action=parse&format=json&origin=*&prop=wikitext&section=0&redirects=1&page=" + encodeURIComponent(label));
         const w = j.parse && j.parse.wikitext && j.parse.wikitext["*"] || "";
-        const m = w.match(/\|\s*(?:champions?|winners?|champion)\s*=\s*([^\n]+)/i);
+        const m = w.match(/\|[ \t]*(?:champions?|winners?|champion)[ \t]*=[ \t]*([^\n|][^\n]*)/i);
         const who = m && cleanWiki(m[1]);
         if (who && who.length < 80) { out.push({ label: j.parse.title, who: [who], url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(j.parse.title.replace(/ /g, "_")) }); continue; }
       } catch (e) {}
@@ -3961,9 +3961,9 @@ async function winnerFact(ask) {
         const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
         const it = (found.search || []).find(x => norm(x.label) === norm(label) || norm(x.match && x.match.text) === norm(label)); if (!it) continue;
         const ents = await wdEntities([it.id], "claims");
-        const win = claimIds(ents[it.id] && ents[it.id].claims || {}, "P1346"); if (!win.length) continue;
-        const l = await wdLabels(win.slice(0, 2));
-        const who = win.slice(0, 2).map(i => l[i] && l[i].name).filter(Boolean).map(n => n.replace(/\s+(men's |women's )?(national )?(association )?(football|cricket|hockey|kabaddi) team$/i, "").replace(/\s+national team$/i, ""));
+        const win = claimIds(ents[it.id] && ents[it.id].claims || {}, "P1346").slice(0, 1); if (!win.length) continue;
+        const l = await wdLabels(win);
+        const who = win.map(i => l[i] && l[i].name).filter(Boolean).map(n => n.replace(/\s+(men's |women's )?(national )?(association )?(football|cricket|hockey|kabaddi) team$/i, "").replace(/\s+national team$/i, ""));
         if (who.length) out.push({ label: it.label, who, url: "https://www.wikidata.org/wiki/" + it.id });
       } catch (e) {}
     }
