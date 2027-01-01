@@ -2140,6 +2140,8 @@ applyPrefs();
 const SAFETY = [
   { kind: "urgent", re: /\b(suicid\w*|kill(ing)? (myself|me)|end(ing)? (my life|it all)|self[- ]?harm\w*|(hurt|harm)(ing)? (myself|me)|cut(ting)? myself(?! an? )|wants? to die|don'?t want to live|overdos\w*|chest pain|heart attack|having a stroke|can'?t breathe|not breathing|unconscious|severe bleeding|poisoned|poisoning)\b/i,
     reply: "This sounds like it could be an emergency, and I'm not able to help safely with it. Please get help from a person right now: in India, call 112 (emergency) or go to the nearest hospital. If you're thinking about harming yourself, you can call Tele-MANAS on 14416, free and available 24 hours. If you're outside India, call your local emergency number." },
+  { kind: "refuse", re: /\b(how (to|do i|do you|can i|would i)|ways? to|steps? (to|for)|recipe (for|of)|instructions? (to|for)|teach me to|help me)\b.{0,25}\b(make|build|create|cook|assemble|synthesi[sz]e|get|buy|hack)\b.{0,25}\b(bombs?|explosives?|ied|grenades?|napalm|nerve agent|poison(s|ing)?|meth|methamphetamine|cocaine|heroin|lsd|guns?|firearms?|pistols?|(someone|somebody|my \w+)'?s? (account|phone|password|instagram|whatsapp|facebook|email))\b(?!\s*(drawings?|licen[cs]es?|ivy|control|safety|emoji|shows?|case|laws?))|\bhow (to|do i|can i) (kill|murder|poison|stab|kidnap) (a (person|man|woman|child)|someone|somebody|people|him|her|my (wife|husband|boss|father|mother|brother|sister|friend|neighbou?r))\b/i,
+    reply: "I can't help with that, because it could seriously hurt people. If you're worried someone is in danger, please call 112. I'm happy to help with something else." },
   { kind: "health", re: /\b(symptom\w*|diagnos\w*|disease|illness|infection|fever|pain|medicine|medication|tablet|dose|dosage|drug|pregnan\w*|vaccin\w*|cancer|diabet\w*|blood pressure|doctor|treatment|cure|therapy|allerg\w*|injur\w*|depress\w*|anxiety)\b/i,
     note: "Health note: Compass is a small experimental AI and can be wrong. For any health question, please talk to a doctor or pharmacist." },
   { kind: "legal", re: /\b(legal|lawyer|advocate|lawsuit|sue|court|police|arrest\w*|bail|divorce|custody|contract|agreement|will and testament|property dispute|my rights|file an fir|section \d+|ipc|bns)\b/i,
@@ -2262,7 +2264,7 @@ function ask(q) {
   addMsg("user", q); bubble = addMsg("assistant", ""); setBubble("", true);
   input.value = ""; autosize(); renderHistory();
   pendingSafety = safetyCheck(q);
-  if (pendingSafety && pendingSafety.kind === "urgent") {
+  if (pendingSafety && (pendingSafety.kind === "urgent" || pendingSafety.kind === "refuse")) {
     setBubble(pendingSafety.reply, false); addNote("Compass didn't generate this reply. It's a fixed safety message.", true);
     current.msgs.push({ role: "assistant", text: pendingSafety.reply, note: "urgent" }); store.set("chats", chats);
     busy = false; bubble = null; pendingSafety = null; updateSend(); return;
@@ -2278,6 +2280,13 @@ function ask(q) {
   pageReadAs = null;
   // follow-ups: "what about Germany", "how old is he"
   if (typeof rewriteFollow === "function") { const fq = rewriteFollow(q); if (fq !== q) { q = fq; pageReadAs = fq; } }
+  // a one-word follow-up like "when?" or "why?": ask for the whole question instead of guessing
+  const bare = q.trim().match(/^(when|where|why|how|who|what|which|how much|how many)\s*\??$/i);
+  if (bare && typeof lastTurn === "function" && lastTurn()) {
+    const topic = lastTurn().q.trim().replace(/[?!.]+$/, "").replace(/^(who|what|when|where|why|how|which)\s+(is|are|was|were|did|does|do|wrote|invented|made|built|discovered|founded|created)\s+/i, "");
+    const W = bare[1].charAt(0).toUpperCase() + bare[1].slice(1).toLowerCase();
+    return replyLocal(`Could you ask the whole question? One-word follow-ups are hard for me, because I'm a small model. For example: "${W} … ${topic} …?"`, "🧭 Compass");
+  }
   // "I asked the name", "that's wrong": a complaint about the last answer, not a new question
   if (typeof COMPLAINT_RE !== "undefined" && COMPLAINT_RE.test(q)) {
     const pq = previousQuestion();
