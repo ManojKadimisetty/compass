@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/remote-schema.json",
+  "identifier": "agent-pages",
+  "description": "Web pages opened in the Compass Browser may only report what the helper read or did back to Compass. Nothing else.",
+  "windows": [
+    "agent"
+  ],
+  "remote": {
+    "urls": [
+      "https://*",
+      "https://*/*",
+      "https://*:*",
+      "https://*:*/*",
+      "http://*",
+      "http://*/*",
+      "http://*:*",
+      "http://*:*/*"
+    ]
+  },
+  "permissions": [
+    "allow-agent-result"
+  ]
+}

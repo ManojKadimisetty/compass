@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cowork-pick"
+description = "Enables the cowork_pick command without any pre-configured scope."
+commands.allow = ["cowork_pick"]
+
+[[permission]]
+identifier = "deny-cowork-pick"
+description = "Denies the cowork_pick command without any pre-configured scope."
+commands.deny = ["cowork_pick"]

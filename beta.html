@@ -3502,8 +3502,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 function summarise(text, n = 5) {
   const sents = (text.replace(/\s+/g, " ").match(/[^.!?]{25,400}[.!?]/g) || []).slice(0, 400);
   if (sents.length <= n) return sents.join(" ").trim() || text.slice(0, 600);
-  const freq = new Map(); for (const w of kTokens(text)) if (w.length > 3) freq.set(w, (freq.get(w) || 0) + 1);
-  const scored = sents.map((s, i) => { const ws = kTokens(s); return { s: s.trim(), i, v: ws.reduce((a, w) => a + (freq.get(w) || 0), 0) / Math.sqrt(ws.length + 1) + (i < 3 ? 2 : 0) }; });
+  const freq = new Map(); for (const w of mTokens(text)) if (w.length > 3) freq.set(w, (freq.get(w) || 0) + 1);
+  const scored = sents.map((s, i) => { const ws = mTokens(s); return { s: s.trim(), i, v: ws.reduce((a, w) => a + (freq.get(w) || 0), 0) / Math.sqrt(ws.length + 1) + (i < 3 ? 2 : 0) }; });
   return scored.sort((a, b) => b.v - a.v).slice(0, n).sort((a, b) => a.i - b.i).map(x => "• " + x.s).join("\n");
 }
 const OPEN_RE = /^(?:please\s+)?(?:open|go to|visit|launch|browse to)\s+(.+?)(?:\s+and\s+search(?:\s+for)?\s+.+)?$/i;

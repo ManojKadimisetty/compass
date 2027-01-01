@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cowork-read"
+description = "Enables the cowork_read command without any pre-configured scope."
+commands.allow = ["cowork_read"]
+
+[[permission]]
+identifier = "deny-cowork-read"
+description = "Denies the cowork_read command without any pre-configured scope."
+commands.deny = ["cowork_read"]

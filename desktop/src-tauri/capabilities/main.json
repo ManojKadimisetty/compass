@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The Compass window: its own page only. It may drive the Compass Browser and work in the chosen folder.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-agent-open", "allow-agent-run", "allow-agent-back", "allow-agent-close",
+    "allow-cowork-pick", "allow-cowork-folder", "allow-cowork-forget", "allow-cowork-list", "allow-cowork-read", "allow-cowork-write", "allow-cowork-search"
+  ]
+}

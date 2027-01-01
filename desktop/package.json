@@ -1,7 +1,7 @@
 {
   "name": "compass-desktop",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Compass as a desktop app: runs fully on your computer, works offline and from a pendrive.",
   "scripts": {
     "prepare-site": "node prepare-site.js",
