@@ -242,6 +242,8 @@ t("howto none: build rocket", E.howTo("how to build a rocket engine", F), none);
 t("rcb trophies", E.sportsAnswer("how many ipl trophies rcb", F), /IPL: 2 \(2025, 2026\)/);
 t("india t20 wcs", E.sportsAnswer("how many t20 world cups has india won", F), /T20 World Cup: 3 \(2007, 2024, 2026\)/);
 t("t20 2026", E.sportsAnswer("who won t20 world cup 2026", F), /^India won the 2026/);
+t("list of winners stays local", P.winnerAsk("list of ipl winners"), none);
+t("latest ipl winner goes online", !!P.winnerAsk("who won the latest ipl"), true);
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fails.length) console.log("\n" + fails.join("\n"));
 process.exit(fail ? 1 : 0);

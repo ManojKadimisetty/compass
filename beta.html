@@ -4451,6 +4451,7 @@ function winnerAsk(q) {
     return { ev: [/bigg boss/i, () => [], "Bigg Boss"], bb: { lang, seasons: n ? [n] : Array.from({ length: 22 }, (_, i) => 22 - i), label: L, asked: !!n, guessedLang: !(bb[1] || bb[3]) }, year: null, latest: !n };
   }
   if (!/^(?:who|which (?:team|country|player|club))\s+(?:won|is the winner of|are the winners of|was the winner of|lifted|is the champion of|are the champions of)\b|\bwinners?\b|\bchampions? of\b|\bwho won\b|\bwon\s*\??$/i.test(s)) return null;
+  if (/\b(list|all|every|full)\b/i.test(s) && /\bwinners\b|\blist\b/i.test(s) && /\b(ipl|world cups?|champions trophy|wtc|world test championship|t20)\b/i.test(s)) return null;   // the full list is kept on the device
   const ev = EVENTS.find(([re]) => re.test(s)); if (!ev) return null;
   const y = +((s.match(/\b(19[5-9]\d|20[0-4]\d)\b/) || [])[1] || 0);
   // past IPL and World Cup winners are kept on the device, complete and checked, so only newer ones are looked up
