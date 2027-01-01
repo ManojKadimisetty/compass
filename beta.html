@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <title>Compass · an AI trained from scratch</title>
 <meta name="description" content="Compass is a small AI language model built and trained from scratch by Sai Sri Manoj Kadimisetty. It runs entirely in your browser.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧭</text></svg>">
@@ -1462,13 +1463,14 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
 };
-const SITE_VERSION = "3.3";
+const SITE_VERSION = "3.3.1";
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 
 const THEMES = [["lavender", "Lavender", "#875a7b"], ["ocean", "Ocean", "#1a73e8"], ["mint", "Mint", "#0f9d74"],
                 ["sunset", "Sunset", "#e8590c"], ["rose", "Rose", "#d6336c"], ["slate", "Slate", "#3b4a63"]];
 const prefs = Object.assign({ theme: "lavender", mode: "auto", size: "m", voice: "off" }, store.get("prefs", {}));
+if (prefs.onlineSet === undefined) { prefs.online = true; }   // online is on by default; the user can switch it off
 function applyPrefs() {
   root.dataset.palette = prefs.theme; root.dataset.mode = prefs.mode; root.dataset.size = prefs.size;
   document.querySelectorAll("#swatches .sw").forEach(b => b.setAttribute("aria-pressed", b.dataset.theme === prefs.theme));
@@ -2044,12 +2046,20 @@ $("folderPick").onclick = () => pickFolder();
 $("memoryBtn").onclick = () => { renderMemory(); $("memoryDlg").showModal(); };
 $("memClear").onclick = () => { if (confirm("Forget everything Compass remembers about you on this device?")) { memory.facts = []; memory.updated = Date.now(); store.set("memory", memory); saveMemoryFile(); renderMemory(); memCount(); } };
 memCount();
-$("onlineBtn").onclick = () => setOnline(!prefs.online);
+$("onlineBtn").onclick = () => { prefs.onlineSet = true; setOnline(!prefs.online); };
 setOnline(prefs.online);
 $("signinBtn").onclick = $("guestChip").onclick = () => $("signin").showModal();
 $("menuBtn").onclick = () => document.body.classList.add("side-open");
 $("scrim").onclick = () => document.body.classList.remove("side-open");
 showHome(); renderHistory();
+/* ---------- Always run the latest version: reload once if the website has been updated since this copy was cached ---------- */
+(async () => {
+  try {
+    const live = await fetch(location.pathname + "?v=" + Date.now(), { cache: "no-store" }).then(r => r.text());
+    const v = (live.match(/const SITE_VERSION = "([\d.]+)"/) || [])[1];
+    if (v && v !== SITE_VERSION && sessionStorage.getItem("compass.reloadedFor") !== v) { sessionStorage.setItem("compass.reloadedFor", v); location.reload(); }
+  } catch {}
+})();
 </script>
 </body>
 </html>
