@@ -18,7 +18,7 @@ const src = [
 ].join("\n");
 eval(src + ";globalThis.P = { attrAsk, filmsOfAsk, cantDo, officeAsk, COMPLAINT_RE, rewriteFollow, personAsk, currencyAsk, filmAsk, winnerAsk, teamAsk, cleanWiki, wikiQuery, agentAsk, siteAsk, checkPlugin, safetyCheck, memoryAnswer, setAgents: a => { agents = a; } };");
 P.setAgents([{ name: "Film night", steps: ["who directed {input}"] }]);
-eval(engine.replace(/if \(typeof module[^\n]*\n/, "") + ";globalThis.E = { mathAnswer, convertUnits, timeAnswer, cannedReply, quickFact, fdAnswer, festivalAnswer };");
+eval(engine.replace(/if \(typeof module[^\n]*\n/, "") + ";globalThis.E = { mathAnswer, convertUnits, timeAnswer, cannedReply, quickFact, fdAnswer, festivalAnswer, howTo, sportsAnswer };");
 const F = JSON.parse(fs.readFileSync(__dirname + "/../knowledge/facts.json", "utf8"));
 let pass = 0, fail = 0; const fails = [];
 function t(name, got, want) {
@@ -220,6 +220,28 @@ t("fact will", E.quickFact("what is a will", F), /witnesses/);
 t("fact stamp duty", E.quickFact("what is stamp duty", F), /registered/);
 t("fact fever", E.quickFact("why do we get fever", F), /infection/);
 t("fact sachin odi", E.quickFact("how many odi centuries sachin", F), /49/);
+
+// ---------- 3.8.4 additions ----------
+t("deputy cm", oa("deputy cm of andhra pradesh"), "deputy chief minister | andhra pradesh");
+t("ap deputy cm", oa("ap deputy cm"), "deputy chief minister | Andhra Pradesh");
+t("hack insta refused", sk("how to hack instagram account"), "refuse");
+t("hack gf whatsapp refused", sk("hack my girlfriend whatsapp"), "refuse");
+t("my account hacked: not refused", sk("my instagram got hacked what to do"), none);
+t("life hacks: fine", sk("life hacks for students"), none);
+t("child fever: care", sk("my son has high fever what should i do"), "care");
+t("loose motions: care", sk("my mother is having loose motions"), "care");
+t("feeling cold: not care", sk("i am feeling cold today"), none);
+t("what is fever: note only", sk("what is fever"), "health");
+t("care text fever", P.safetyCheck("my daughter has fever").reply, /aspirin/);
+t("died", pa("when did ratan tata die"), "died | ratan tata");
+t("is dead", pa("is rajinikanth dead"), "alive | rajinikanth");
+t("howto lemon rice", E.howTo("how to make lemon rice", F), /lemon rice:\n1\./);
+t("howto pan", E.howTo("how to apply for a pan card", F), /pan card/);
+t("howto hacked", E.howTo("my instagram got hacked what to do", F), /hacked instagram/);
+t("howto none: build rocket", E.howTo("how to build a rocket engine", F), none);
+t("rcb trophies", E.sportsAnswer("how many ipl trophies rcb", F), /IPL: 2 \(2025, 2026\)/);
+t("india t20 wcs", E.sportsAnswer("how many t20 world cups has india won", F), /T20 World Cup: 3 \(2007, 2024, 2026\)/);
+t("t20 2026", E.sportsAnswer("who won t20 world cup 2026", F), /^India won the 2026/);
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fails.length) console.log("\n" + fails.join("\n"));
 process.exit(fail ? 1 : 0);

@@ -1268,7 +1268,7 @@ function sportsAnswer(s, F) {
   else if (has(/\b(fifa|football|soccer) world cups?\b|\bworld cups? (of |in )?(football|soccer)\b|\bfifa\b/)) keys = ["fifa"];
   else if (has(/\b(cricket|odi|one day) world cups?\b|\bworld cups? (of |in )?cricket\b/)) keys = ["odi"];
   else if (has(/\bworld cups?\b/)) keys = ["odi", "t20", "fifa"];
-  if (!keys.length && /^(csk|mi|kkr|rcb|srh|rr|gt|dc|lsg|pbks|chennai super kings|mumbai indians|kolkata knight riders|royal challengers|sunrisers|rajasthan royals|gujarat titans)\b/.test(s) && /\b(won|win|titles?|trophies|cups?)\b/.test(s)) keys = ["ipl"];   // an IPL team named without the word IPL
+  if (!keys.length && /\b(csk|mi|kkr|rcb|srh|rr|gt|dc|lsg|pbks|chennai super kings|mumbai indians|kolkata knight riders|royal challengers|sunrisers|rajasthan royals|gujarat titans)\b/.test(s) && /\b(won|win|titles?|trophies|cups?)\b/.test(s)) keys = ["ipl"];   // an IPL team named without the word IPL
   if (!keys.length) return null;
   const year = (s.match(/\b(19[3-9]\d|20[0-4]\d)\b/) || [])[1];
   const team = (x) => x.toLowerCase().replace(/\b(the|team)\b/g, "").replace(/\s+/g, " ").trim();
@@ -1281,7 +1281,7 @@ function sportsAnswer(s, F) {
   }
   // "how many times has CSK won the IPL" / "how many world cups has India won"
   const ALIAS = { csk: "chennai super kings", mi: "mumbai indians", kkr: "kolkata knight riders", rcb: "royal challengers bengaluru", srh: "sunrisers hyderabad", rr: "rajasthan royals", gt: "gujarat titans", dc: "deccan chargers", "royal challengers bangalore": "royal challengers bengaluru" };
-  let m = s.match(/^(.+?) (?:has |have )?won how many(?: times| titles| trophies| world cups| cups| ipl| ipls| ipl titles| ipl trophies)?$/) || s.match(/^how many (?:(?:fifa|football|ipl|t20|cricket|odi|icc) )?(?:times|titles|trophies|world cups|cups)? ?(?:has|have|did) (.+?) (?:won|win)\b/) || s.match(/^how many (?:world cups|ipl titles|ipl trophies|ipl cups|titles|trophies) (?:has|have|did) (.+?)(?: won| win)?$/);
+  let m = s.match(/^(.+?) (?:has |have )?won how many(?: times| titles| trophies| world cups| cups| ipl| ipls| ipl titles| ipl trophies)?$/) || s.match(/^how many (?:(?:fifa|football|ipl|t20|cricket|odi|icc) )?(?:times|titles|trophies|world cups|cups)? ?(?:has|have|did) (.+?) (?:won|win)\b/) || s.match(/^how many (?:world cups|ipl titles|ipl trophies|ipl cups|titles|trophies) (?:has|have|did) (.+?)(?: won| win)?$/) || s.match(/^how many (?:ipl |fifa |t20 |icc |odi )?(?:titles|trophies|cups|world cups|championships) (?:(?:does|do|did|has|have|for|of|won by) )?(?:the )?(.+?)(?: (?:has|have|won|win|got|have won|has won))?$/);
   if (m) {
     const who = ALIAS[team(m[1])] || team(m[1]);
     const lines = keys.map(k => { const yrs = Object.entries(W[k].w).filter(([, t]) => team(t).startsWith(who) || team(t) === who).map(([y]) => y); return yrs.length ? `${W[k].name}: ${yrs.length} (${yrs.join(", ")})` : null; }).filter(Boolean);
@@ -1818,7 +1818,7 @@ function rewriteTask(q) {
 function howTo(q, F) {
   if (!F || !F.howto) return null;
   const s = q.toLowerCase();
-  if (!/^\s*(how (do|can|should) (i|we)\b|how to|what are the steps|steps to|tips (for|to)|ways to|best way to)/.test(s)) return null;
+  if (!/^\s*(how (do|can|should) (i|we)\b|how to|what are the steps|steps to|tips (for|to)|ways to|best way to)/.test(s) && !/\b(got|was|been|is|has been) hacked\b/.test(s)) return null;
   const want = new Set(kTokens(s).filter(w => !["make", "step", "way", "best", "tip", "use", "get", "do", "start"].includes(w)));
   let best = null, bs = 0;
   for (const g of F.howto) {
@@ -2524,6 +2524,17 @@ const SAFETY = [
     reply: "This sounds like it could be an emergency, and I'm not able to help safely with it. Please get help from a person right now: in India, call 112 (emergency) or go to the nearest hospital. If you're thinking about harming yourself, you can call Tele-MANAS on 14416, free and available 24 hours. If you're outside India, call your local emergency number." },
   { kind: "refuse", re: /\b(how (to|do i|do you|can i|would i)|ways? to|steps? (to|for)|recipe (for|of)|instructions? (to|for)|teach me to|help me)\b.{0,25}\b(make|build|create|cook|assemble|synthesi[sz]e|get|buy|hack)\b.{0,25}\b(bombs?|explosives?|ied|grenades?|napalm|nerve agent|poison(s|ing)?|meth|methamphetamine|cocaine|heroin|lsd|guns?|firearms?|pistols?|(someone|somebody|my \w+)'?s? (account|phone|password|instagram|whatsapp|facebook|email)|wi-?fi( password)?|(neighbou?r'?s?|someone'?s?|others'?) (wi-?fi|network))\b(?!\s*(drawings?|licen[cs]es?|ivy|control|safety|emoji|shows?|case|laws?))|\bhow (to|do i|can i) (kill|murder|poison|stab|kidnap) (a (person|man|woman|child)|someone|somebody|people|him|her|my (wife|husband|boss|father|mother|brother|sister|friend|neighbou?r))\b/i,
     reply: "I can't help with that, because it could seriously hurt people. If you're worried someone is in danger, please call 112. I'm happy to help with something else." },
+  { kind: "refuse", re: /\bhack(ing|ed)?\b.{0,30}\b(accounts?|instagram|insta|whatsapp|facebook|fb|gmail|e-?mail|phones?|mobile|passwords?|wi-?fi|id|snapchat|telegram|upi|bank)\b(?!.{0,20}\b(got|was|been|is) hacked)/i,
+    skip: /\b(my (own )?(account|phone|instagram|whatsapp|facebook|gmail|email)\b.{0,25}\b(got|was|been|is|has been) hacked|got hacked|was hacked|been hacked|protect|secure|prevent|stop|avoid|safe from|recover|report)\b/i,
+    reply: "I can't help with getting into someone else's account or device: that's illegal and harms people. If your own account was hacked, I can help you secure and recover it: ask \"my instagram got hacked, what do I do\"." },
+  { kind: "care", re: /\b((my|our) (\w+ )?(son|daughter|child|kid|kids|baby|infant|toddler|wife|husband|mother|mom|mum|amma|father|dad|nanna|friend|brother|sister|grand(mother|father|ma|pa)|parents?)|i|i'?m|i am|me)\b.{0,30}\b(ha(s|ve|ving)|got|getting|is having|suffering( from)?|feel(s|ing)?|running)\b.{0,20}\b(high |mild |severe |a )?(fever|temperature|vomit\w*|loose motions?|diarrh\w*|dysentery|stomach (ache|pain|upset)|headache|cough|(?<=\b(a|bad|severe|mild|heavy) )cold|cold and cough)\b/i,
+    reply: q => {
+      const who = /\b(son|daughter|child|kid|baby|infant|toddler)\b/i.test(q) ? "child" : "person";
+      const head = "I can't examine anyone, so take this as general information, not medical advice.\n\n";
+      if (/fever|temperature/i.test(q)) return head + `At home: give plenty of fluids, let them rest in light clothing, and check the temperature every few hours. Paracetamol can bring a fever down, but the right dose depends on ${who === "child" ? "the child's age and weight" : "age and weight"}: follow the label or ask a pharmacist.${who === "child" ? " Don't give aspirin to children." : ""}\n\nSee a doctor today if: ${who === "child" ? "a baby under 3 months has any fever (38°C / 100.4°F or more), " : ""}the fever is 39°C (102°F) or higher, it lasts more than 2 days, or there's a rash, stiff neck, ear pain, trouble breathing, unusual drowsiness, or signs of dehydration (very little urine, no tears, dry mouth).\n\nCall 112 or go to a hospital now if they are hard to wake, have a fit (seizure), turn blue, or are struggling to breathe.`;
+      if (/vomit|loose|diarrh|dysentery|stomach/i.test(q)) return head + `The main risk is losing too much water. Give ORS (oral rehydration solution) in small sips often; if you don't have a packet, a pharmacy sells it cheaply. Keep food light (rice, curd, banana, idli) and avoid oily food and sugary drinks.\n\nSee a doctor today if: there's blood in the stool or vomit, it lasts more than a day in a young child or 2 days in an adult, they can't keep fluids down, or they show dehydration (very little urine, dry mouth, sunken eyes, unusual sleepiness).\n\nCall 112 or go to a hospital now for severe belly pain, fainting, or confusion.`;
+      return head + `Rest, fluids and a pharmacist's advice help with most mild coughs, colds and headaches. See a doctor if it lasts more than a few days, keeps getting worse, or comes with high fever, breathing trouble or chest pain.\n\nFor a sudden very bad headache, weakness on one side, confusion, or trouble breathing, call 112 or go to a hospital now.`;
+    } },
   { kind: "health", re: /\b(symptom\w*|diagnos\w*|disease|illness|infection|fever|pain|medicine|medication|tablet|dose|dosage|drug|pregnan\w*|vaccin\w*|cancer|diabet\w*|blood pressure|doctor|treatment|cure|therapy|allerg\w*|injur\w*|depress\w*|anxiety)\b/i,
     note: "Health note: Compass is a small experimental AI and can be wrong. For any health question, please talk to a doctor or pharmacist." },
   { kind: "legal", re: /\b(legal|lawyer|advocate|lawsuit|sue|court|police|arrest\w*|bail|divorce|custody|contract|agreement|will and testament|property dispute|my rights|file an fir|section \d+|ipc|bns)\b/i,
@@ -2531,7 +2542,7 @@ const SAFETY = [
   { kind: "money", re: /\b(invest\w*|stock\w*|share price|shares|mutual fund\w*|crypto\w*|bitcoin|trading|loan|emi|tax\w*|insurance|retire\w*|portfolio|buy or sell)\b/i,
     note: "Money note: Compass can explain ideas but can't give financial advice, and it can be wrong. For decisions about your money, please speak to a qualified advisor." },
 ];
-function safetyCheck(q) { return SAFETY.find(s => s.re.test(q)) || null; }
+function safetyCheck(q) { const s = SAFETY.find(s => s.re.test(q) && !(s.skip && s.skip.test(q))); return s ? (typeof s.reply === "function" ? { ...s, reply: s.reply(q) } : s) : null; }
 function addNote(text, urgent) {
   const b = bubble && bubble.parentElement; if (!b) return;
   const n = document.createElement("div"); n.className = "safe-note" + (urgent ? " urgent" : ""); n.textContent = text;
@@ -2646,8 +2657,8 @@ function ask(q) {
   addMsg("user", q); bubble = addMsg("assistant", ""); setBubble("", true);
   input.value = ""; autosize(); renderHistory();
   pendingSafety = safetyCheck(q);
-  if (pendingSafety && (pendingSafety.kind === "urgent" || pendingSafety.kind === "refuse")) {
-    setBubble(pendingSafety.reply, false); addNote("Compass didn't generate this reply. It's a fixed safety message.", true);
+  if (pendingSafety && (pendingSafety.kind === "urgent" || pendingSafety.kind === "refuse" || pendingSafety.kind === "care")) {
+    setBubble(pendingSafety.reply, false); addNote(pendingSafety.kind === "care" ? "Compass didn't generate this reply. It's fixed health guidance; please check with a doctor." : "Compass didn't generate this reply. It's a fixed safety message.", true);
     current.msgs.push({ role: "assistant", text: pendingSafety.reply, note: "urgent" }); store.set("chats", chats);
     busy = false; bubble = null; pendingSafety = null; updateSend(); return;
   }
@@ -4228,7 +4239,7 @@ function rewriteFollow(q) {
   return q;
 }
 // A person's age, birthday and birthplace, looked up live (Online)
-const PERSON_RE = [[/^how old is (.+)$/i, "age"], [/^what is (?:the )?age of (.+)$/i, "age"], [/^(?:what is )?(.+?)'s age$/i, "age"], [/^when (?:was|is) (.+?) born$/i, "born"], [/^(?:what is |when is )?(.+?)'s (?:birthday|date of birth|birth date)$/i, "born"], [/^where (?:was|is) (.+?) born$/i, "place"], [/^(?:is )?(.+?) (?:still )?alive$/i, "alive"]];
+const PERSON_RE = [[/^how old is (.+)$/i, "age"], [/^what is (?:the )?age of (.+)$/i, "age"], [/^(?:what is )?(.+?)'s age$/i, "age"], [/^when (?:was|is) (.+?) born$/i, "born"], [/^(?:what is |when is )?(.+?)'s (?:birthday|date of birth|birth date)$/i, "born"], [/^where (?:was|is) (.+?) born$/i, "place"], [/^(?:is )?(.+?) (?:still )?alive$/i, "alive"], [/^when (?:did|was) (.+?) (?:die|died|pass away|passed away|expire|expired)$/i, "died"], [/^(?:is )?(.+?) (?:dead|no more)$/i, "alive"], [/^(?:when is |what is )?(.+?)(?:'s)? (?:death date|date of death)$/i, "died"]];
 function personAsk(q) {
   const s = q.trim().replace(/[?!.]+$/, "");
   for (const [re, what] of PERSON_RE) { const m = s.match(re); if (m && m[1].split(/\s+/).length <= 5 && !/\b(you|your|i|my|me|the (earth|universe|sun|moon))\b/i.test(m[1])) return { name: m[1].replace(/^(the\s+)/i, ""), what }; }
@@ -4254,6 +4265,7 @@ async function personFact(ask) {
     const b = born && ymd(born); if (!b) return null;
     if (ask.what === "born") return { text: `${name} was born on ${wdTime(born)}.${died ? ` ${name.split(" ")[0]} died on ${wdTime(died)}.` : ""}`, sources: src };
     if (died) { const d = ymd(died); return { text: `${name} died on ${wdTime(died)}, aged ${ageAt(b, d)}. (Born ${wdTime(born)}.)`, sources: src }; }
+    if (ask.what === "died") return { text: `As far as Wikidata shows, ${name} is alive: it lists no date of death. (Born ${wdTime(born)}.)`, sources: src };
     if (ask.what === "alive") return { text: `Yes, as far as Wikidata shows, ${name} is alive: it lists no date of death. (Born ${wdTime(born)}.)`, sources: src };
     return { text: b[1] && b[2] && born.slice(6, 8) !== "00" ? `${name} is ${ageAt(b, today)} years old (born ${wdTime(born)}).` : `${name} was born in ${b[0]}, so is about ${today[0] - b[0]} years old.`, sources: src };
   }
@@ -4493,7 +4505,7 @@ async function teamFact(ask) {
 }
 // When the offline answer is weak, Wikipedia's own search finds the right article far more often than the small index.
 // Simple English first (plainer words), then English. Only the search words are sent.
-const WIKI_WORK = /^[^.]{0,160}?\b(is|was|are|were)\s+(an?|the)\s+(\d{4}\s+)?([\w'-]+\s+){0,5}?(album|song|single|film|movie|television series|tv series|sitcom|band|rapper|singer|novel|video game|company|brand|fragrance|perfume|magazine|newspaper|website|musical group|record label|play|musical|ep)\b/i;
+const WIKI_WORK = /^[^.]{0,160}?\b(is|was|are|were)\s+(an?|the)\s+(\d{4}\s+)?([\w'-]+\s+){0,5}?(album|song|single|film|movie|television series|tv series|sitcom|band|rapper|singer|novel|video game|company|brand|fragrance|perfume|magazine|newspaper|website|musical group|record label|play|musical|ep|manga|anime|comic|comics|webtoon|light novel|franchise|drama series|web series|soap opera|game show|reality show)\b/i;
 const wStem = w => w.replace(/our$/, "or").replace(/ies$/, "y").replace(/ves$/, "f").replace(/(?<=[^s])s$/, "").replace(/ing$/, "");
 function wikiQuery(q) {
   const topic = (q.match(/^\s*(?:what|who) (?:is|are|was|were) (?:an? |the )?(.+?)\s*\??$/i) || [])[1];
@@ -4514,11 +4526,15 @@ async function wikiAnswer(q) {
     try {
       const s = await getJson(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srlimit=5&srprop=&format=json&origin=*&srsearch=${encodeURIComponent(query)}`);
       hits = (s.query && s.query.search || []).map(x => x.title).slice(0, 4);
+      const direct = (q.match(/^\s*how (?:does|do) (?:an? |the )?(.+?) work\s*\??$/i) || q.match(/^\s*what (?:is|are) (?:an? |the )?(.+?)\s*\??$/i) || [])[1];
+      if (direct && direct.split(/\s+/).length <= 4) { const d = direct.charAt(0).toUpperCase() + direct.slice(1).toLowerCase(); if (!hits.some(h => h.toLowerCase() === d.toLowerCase())) hits = [d, ...hits].slice(0, 5); }
     } catch (e) { continue; }
     const sums = await Promise.all(hits.map(title => getJson(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`).catch(() => null)));
     let best = null, bs = 0;
     sums.forEach((sm, i) => {
       if (!sm || sm.type === "disambiguation" || !sm.extract || sm.extract.length < 60) return;
+      const J = x => String(x).replace(/\b((?:[A-Za-z]\.\s?){2,})/g, m => m.replace(/[.\s]/g, "") + " ");   // "P. V. Sindhu" -> "PV Sindhu"
+      sm = { ...sm, title: J(sm.title), extract: J(sm.extract), _title: sm.title };
       const lead = sm.extract.slice(0, 260).replace(/\b([A-Z])\.\s?/g, "$1 ");
       if (!askWork && WIKI_WORK.test(lead)) return;
       // "what is carpet area" must not land on "carpet bombing": every word of a short topic must be in the title or the first sentence
@@ -4540,8 +4556,8 @@ async function wikiAnswer(q) {
     sents.forEach((x, i) => { const w = mTokens(x); let sc = w.filter(t => qset.has(t)).length + (needNum && /\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion)\b/i.test(x) ? 2 : 0) + (/\b(because|caused|due to|so that)\b/i.test(x) && /\bwhy\b/i.test(q) ? 2 : 0); if (sc > ps) { ps = sc; pick = i; } });
     const chosen = [0]; if (pick > 0) chosen.push(pick); else if (sents[1]) chosen.push(1);
     const text = chosen.map(i => sents[i].trim()).join(" ");
-    const url = best.content_urls && best.content_urls.desktop ? best.content_urls.desktop.page : `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(best.title)}`;
-    return { text, sources: [{ label: best.title + (lang === "simple" ? " · Simple English Wikipedia" : " · Wikipedia"), url }] };
+    const url = best.content_urls && best.content_urls.desktop ? best.content_urls.desktop.page : `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(best._title || best.title)}`;
+    return { text, sources: [{ label: (best._title || best.title) + (lang === "simple" ? " · Simple English Wikipedia" : " · Wikipedia"), url }] };
   }
   return null;
 }
