@@ -4183,7 +4183,7 @@ async function officeFromWiki(ask) {
   const names = infoNames(ib.box.incumbent).filter(n => !/^(vacant|none|position abolished)$/i.test(n)).slice(0, 3); if (!names.length) return null;
   const since = infoDate(ib.box.incumbent_since || ib.box.incumbentsince);
   const who = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
-  return { text: `${who} ${names.length > 1 ? "are the " + role + "s" : "is the " + role} of ${place}${since && names.length === 1 ? `, in office since ${since}` : ""}.\nFrom Wikipedia (Wikidata had no current holder for this post).`, sources: [{ label: ib.title + " · Wikipedia", url: ib.url }] };
+  return { text: `${who} ${names.length > 1 ? "are the " + role + "s" : "is the " + role} of ${place.replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bOf\b/g, "of").replace(/\bThe\b/g, "the")}${since && names.length === 1 ? `, in office since ${since}` : ""}.\nFrom Wikipedia (Wikidata had no current holder for this post).`, sources: [{ label: ib.title + " · Wikipedia", url: ib.url }] };
 }
 async function officeHolder(ask) { return (await officeHolderWD(ask).catch(() => null)) || officeFromWiki(ask); }
 async function officeHolderWD(ask) {
@@ -4461,7 +4461,8 @@ const TEAM_CODES = { IND: "India", AUS: "Australia", ENG: "England", PAK: "Pakis
 function cleanWiki(v) {
   return String(v).replace(/<ref[\s\S]*?(<\/ref>|\/>)/g, "").replace(/<!--[\s\S]*?-->/g, "")
     .replace(/\{\{(?:cr|crw|cricon|fb|fbw|flagicon|flag|flagcountry|fbu)\|([A-Za-z]{2,3})[^}]*\}\}/gi, (m, c) => TEAM_CODES[c.toUpperCase()] || c)
-    .replace(/\{\{[^}]*\}\}/g, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, "$1").replace(/'{2,}/g, "").replace(/<[^>]+>/g, "")
+    .replace(/\{\{(INR|USD|US\$|₹)\|([^{}|]+)[^{}]*\}\}/gi, (m, c, x) => (/inr|₹/i.test(c) ? "₹" : "$") + x)
+    .replace(/\{\{[^{}]*\}\}/g, "").replace(/\{\{[^{}]*\}\}/g, "").replace(/\{\{[^{}]*\}\}/g, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, "$1").replace(/'{2,}/g, "").replace(/<[^>]+>/g, "")
     .replace(/^\s*([A-Z]{2,3})\s*$/, (m, c) => TEAM_CODES[c] || c).replace(/\s+\(\d+(st|nd|rd|th) title\)/i, "").trim();
 }
 async function winnerFact(ask) {
@@ -4473,7 +4474,12 @@ async function winnerFact(ask) {
         const w = j.parse && j.parse.wikitext && j.parse.wikitext["*"] || "";
         const m = w.match(/\|[ \t]*winner[ \t]*=[ \t]*([^\n|][^\n]*)/i); const who = m && cleanWiki(m[1]);
         if (who && who.length < 80) return { text: `${who} won ${j.parse.title}.` + (ask.bb.guessedLang ? " (That's the Hindi show; say \"Bigg Boss Telugu\" or another language for those.)" : "") + (!ask.bb.asked ? " It's the latest season with a winner that I could find." : "") + "\nFrom Wikipedia.", sources: [{ label: j.parse.title + " · Wikipedia", url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(j.parse.title.replace(/ /g, "_")) }] };
-        if (j.parse && ask.bb.asked) return { text: `${j.parse.title} doesn't have a winner listed yet; it may still be running.`, sources: [] };
+        if (j.parse && ask.bb.asked) {
+          const w = j.parse.wikitext["*"], merged = (w.match(/merged into ''\[\[([^\]|]+)/) || [])[1];
+          if (merged) { const ib = await wikiInfobox(merged).catch(() => null); const who = ib && ib.box.winner && infoNames(ib.box.winner)[0]; if (who) return { text: `${j.parse.title} merged into ${ib.title}, and ${who} was declared the winner.\nFrom Wikipedia.`, sources: [{ label: ib.title + " · Wikipedia", url: ib.url }] }; }
+          const ended = /\|\s*last_aired\s*=\s*\{\{End date\|(\d{4})/i.exec(w);
+          return { text: ended ? `I found ${j.parse.title} (ended ${ended[1]}), but its Wikipedia page doesn't name a winner, so I'd rather not guess.` : `${j.parse.title} doesn't have a winner listed yet; it may still be running.`, sources: [] };
+        }
       } catch (e) {}
     }
     return null;
