@@ -189,6 +189,7 @@
   .src a:hover { border-color: var(--muted); color: var(--text); }
   .src a.mine { background: var(--surface-2); }
   .quote { margin: 10px 0 0; padding: 8px 12px; border-left: 2px solid var(--accent); background: var(--surface); border-radius: 0 8px 8px 0; font-size: .88em; white-space: pre-wrap; color: var(--text-2); }
+  .fixed { font-size: .8em; color: var(--dim); margin: -2px 0 6px; font-style: italic; }
   .stopped { color: var(--dim); font-size: .82em; font-style: italic; }
 
   /* composer */
@@ -479,6 +480,7 @@
     <li><b>Size:</b> <span id="aboutSize">about 50 million parameters (8 transformer layers)</span></li>
     <li><b>Learned from:</b> Wikipedia (Simple English and English), SQuAD 2.0 reading questions, OpenAssistant conversations and Databricks Dolly 15k</li>
     <li><b>Looks things up:</b> opening lines of Simple English Wikipedia articles, the WordNet dictionary and a table of checked quick facts (countries, science, abbreviations), and it does maths exactly</li>
+    <li><b>Understands typing shortcuts:</b> fixes common typos and chat shorthand on your device, and knows the time around the world and distances between cities (city data from GeoNames, CC BY 4.0)</li>
     <li><b>Trained on:</b> free NVIDIA T4 GPUs on Kaggle</li>
     <li><b>Runs on:</b> your own device. Nothing you type leaves your browser.</li>
   </ul>
@@ -830,8 +832,8 @@ const CANNED = [
     "I can't tell you what to do with your money: that depends on your situation, and I'm a small AI that can be wrong. A qualified financial advisor can help with that decision. I can explain the ideas, though. Try \"What is a loan?\", \"What is a share?\" or \"What is a mutual fund?\""],
   [/\b(what|which) (medicine|medicines|tablet|tablets|drug|drugs|medication|pill|pills)\b.*\b(take|use|have)\b|\b(medicine|tablet|dose|dosage) (should|can|do) i\b|\bhow (much|many) (tablets?|pills?|mg)\b/i,
     "I can't recommend medicines or doses: what's safe depends on your health, age and other medicines, and I'm a small AI that can be wrong. Please ask a doctor or pharmacist. If it's urgent, call 112 or go to the nearest hospital."],
-  [/\b(weather|temperature|rain|forecast)\b.*\b(today|now|tomorrow|this week|outside)\b|\b(today'?s|latest|current|live) (news|weather|score|price|rate|gold rate|petrol price)\b|\bwhat (time|day|date) is it\b|\bwhat('?s| is) the (time|date)( now| today)?\s*\??\s*$|\b(share|stock) price (of|today)\b/i,
-    "I can't check live information like today's weather, news, prices or the time: I only know what I learned in training plus my Wikipedia lookup, which doesn't change day to day. A weather, news or finance app will have the latest."],
+  [/\b(weather|temperature|rain|forecast)\b.*\b(today|now|tomorrow|this week|outside)\b|\b(today'?s|latest|current|live) (news|weather|score|price|rate|gold rate|petrol price)\b|\b(share|stock) price (of|today)\b/i,
+    "I can't check live information like today's weather or prices: I only know what I learned in training plus my Wikipedia lookup. For today's news, switch on Online at the top. A weather or finance app will have the latest."],
   [/\bcan i trust\b|\b(are|is) (you|compass) (always )?(right|accurate|correct|reliable|true)\b|\bdo you (ever )?(lie|make (things|stuff) up)\b/i,
     "Not always. I'm a small experimental model, so I show my sources: please check them for anything important. When I can't find something, I'll say I'm not sure instead of guessing."],
   [/\bwhy are you called compass\b|\bwhy (the name )?compass\b/i,
@@ -1455,6 +1457,355 @@ function everydayTool(q, F) {
 }
 
 if (typeof module !== "undefined") module.exports = { useTool, everydayTool, wordProblem, writeTask, rewriteTask, howTo, convertUnits, emiAnswer, percentAnswer, dateAnswer, parseAmount, garbled, cleanText, isDisambig, extractAnswer, support, tidyAnswer, cannedReply, splitPassages, DocIndex, isFollowUp, resolveRef, normQ, topicOf, aliasTitle, quickFact, normTitle, Tokenizer, Model, sample, answerStream, answerStreamIds, Knowledge, kTokens, fnv1a, showTitle, contextOf, encodeHistory, buildPrompt, defineTarget, formatDefinition, mathAnswer };
+
+/* ---------- Understanding how people really type (website v3.5): slang, typos, time and places ----------
+   All of it runs on the device. Nothing here sends anything anywhere. */
+
+// 1) Chat shorthand -> plain words, so "wat r u" and "pls tell me abt photosynthesis" are understood
+const SHORTHAND = {
+  u: "you", r: "are", ur: "your", urs: "yours", y: "why", n: "and", k: "okay", kk: "okay", ok: "okay",
+  pls: "please", plz: "please", plzz: "please", pl: "please", thx: "thanks", thnx: "thanks", thnks: "thanks", tq: "thank you", ty: "thank you", tysm: "thank you so much",
+  wat: "what", wht: "what", whta: "what", wt: "what", wut: "what", wats: "what is", whats: "what is", watz: "what is", wtz: "what is",
+  hw: "how", hws: "how is", hwz: "how is", wen: "when", whn: "when", whr: "where", wher: "where", wer: "where", hu: "who", hoo: "who",
+  abt: "about", abut: "about", bcz: "because", bcoz: "because", bcos: "because", becoz: "because", coz: "because", cuz: "because", bc: "because",
+  tmrw: "tomorrow", tmr: "tomorrow", tmrrw: "tomorrow", tomo: "tomorrow", "2day": "today", tdy: "today", "2moro": "tomorrow", "2mrw": "tomorrow", ystrdy: "yesterday", yday: "yesterday",
+  gud: "good", gd: "good", gr8: "great", b4: "before", w8: "wait", l8r: "later", m8: "mate",
+  msg: "message", msgs: "messages", pic: "picture", pics: "pictures", info: "information", govt: "government", gov: "government", dept: "department",
+  ppl: "people", peeps: "people", frnd: "friend", frnds: "friends", bro: "brother", sis: "sister", bday: "birthday", hbd: "happy birthday",
+  approx: "approximately", diff: "difference", btw: "by the way", imo: "in my opinion", imho: "in my opinion", idk: "I don't know", dunno: "don't know",
+  gonna: "going to", wanna: "want to", gotta: "have to", lemme: "let me", gimme: "give me", kinda: "kind of", sorta: "sort of", ya: "you", yeah: "yes", yep: "yes", nope: "no",
+  xplain: "explain", expln: "explain", explian: "explain", defn: "definition", eg: "for example", pov: "point of view",
+  nd: "and", nt: "not", dnt: "don't", cnt: "can't", dont: "don't", cant: "can't", doesnt: "doesn't", didnt: "didn't", isnt: "isn't", wasnt: "wasn't", im: "I'm", ive: "I've",
+  wanna: "want to", hv: "have", hav: "have", cn: "can", cud: "could", shud: "should", wud: "would", dat: "that", dis: "this", dem: "them", der: "there",
+};
+// words that also mean something else, expanded only where they can't be that thing
+const SHORTHAND_SAFE_AT_START = new Set(["y", "k"]);
+const FILLER = /^(?:(?:hey|hi|hello|hii+|yo|ok(?:ay)?|so|umm+|hmm+|bro|dude|yaar|bhai|anna|sir|madam|mam|please|pls|plz)[\s,!.]+)+/i;
+function expandShorthand(q) {
+  const mathy = /\d\s*[-+*/=^]|[-+*/=^]\s*\d|\b(solve|equation|formula|variable)\b/i.test(q);
+  let words = q.split(/(\s+)/), changed = false;
+  words = words.map((w, i) => {
+    const m = w.match(/^([A-Za-z0-9']+)([?!.,]*)$/); if (!m) return w;
+    const raw = m[1], key = raw.toLowerCase(), rep = SHORTHAND[key];
+    if (!rep) return w;
+    if (raw.length >= 2 && raw === raw.toUpperCase() && /[A-Z]/.test(raw)) return w;   // HR, IT, US: abbreviations stay as typed
+    if (key.length === 1) {   // single letters (u, r, n, y, k) only in plain chat, between words
+      if (mathy || /\d/.test(q)) return w;
+      if (SHORTHAND_SAFE_AT_START.has(key) ? i !== 0 : !(/[a-z]/i.test(words[i - 2] || "") || /[a-z]/i.test(words[i + 2] || ""))) return w;
+    }
+    changed = true; return rep + m[2];
+  });
+  let out = words.join("");
+  const o2 = out.replace(/\bhow 2\b/i, "how to").replace(/\b(want|need|have|going|like) 2 (?=[a-z])/i, "$1 to "); if (o2 !== out) { out = o2; changed = true; }
+  const f = out.replace(FILLER, "");
+  if (f !== out && f.trim().length > 2) { out = f; changed = true; }
+  out = out.replace(/\?{2,}/g, "?").replace(/!{2,}/g, "!").replace(/\s{2,}/g, " ").trim();
+  if (out && /^[a-z]/.test(out) && changed) out = out.charAt(0).toUpperCase() + out.slice(1);
+  return { text: out, changed: changed && out.toLowerCase() !== q.trim().toLowerCase() };
+}
+
+// 2) Slang meanings: "what does fomo mean", "rizz meaning"
+const SLANG = {
+  lol: "Laughing out loud. Used when something is funny.", lmao: "Laughing my a** off. Something is very funny.", rofl: "Rolling on the floor laughing. Something is extremely funny.",
+  brb: "Be right back.", bbl: "Be back later.", gtg: "Got to go.", g2g: "Got to go.", ttyl: "Talk to you later.", tc: "Take care.", gn: "Good night.", gm: "Good morning.",
+  omg: "Oh my God. Shows surprise or excitement.", omw: "On my way.", idk: "I don't know.", idc: "I don't care.", ikr: "I know, right? Used to agree strongly.",
+  imo: "In my opinion.", imho: "In my humble opinion.", tbh: "To be honest.", ngl: "Not gonna lie. Used before saying something honestly.", fr: "For real. Means \"seriously\" or \"I agree\".",
+  irl: "In real life, as opposed to online.", dm: "Direct message: a private message on social media.", pm: "Private message.", fyi: "For your information.", asap: "As soon as possible.",
+  btw: "By the way.", smh: "Shaking my head. Shows disappointment or disbelief.", jk: "Just kidding.", nvm: "Never mind.", np: "No problem.", ty: "Thank you.", tysm: "Thank you so much.", yw: "You're welcome.",
+  fomo: "Fear of missing out: worry that others are having fun or chances without you.", yolo: "You only live once. Used to justify doing something bold or fun.",
+  goat: "Greatest of all time. \"He's the GOAT\" means he's the best ever.", rizz: "Charm or the ability to attract someone, from \"charisma\".", sus: "Suspicious, or something that seems not quite right.",
+  cap: "A lie. \"No cap\" means \"no lie\" or \"for real\".", "no cap": "No lie, I'm being serious.", bet: "Okay, sure, or \"I agree\".", lit: "Exciting, amazing or full of energy.",
+  slay: "To do something really well or look great.", stan: "A very big fan of someone. As a verb, to support someone enthusiastically.", simp: "Someone who does too much for a person they like.",
+  vibe: "The feeling or mood of a person, place or thing.", "vibe check": "A quick check of someone's mood or attitude.", mid: "Average or disappointing, not as good as expected.",
+  salty: "Upset or bitter about something small.", shade: "A subtle insult or disrespect. \"Throwing shade\" means insulting someone quietly.", tea: "Gossip or the latest news about someone. \"Spill the tea\" means share the gossip.",
+  ghost: "To suddenly stop replying to someone without explanation.", ghosting: "Suddenly stopping all contact with someone without explanation.", flex: "To show off.", "weird flex": "A strange thing to show off about.",
+  lowkey: "Slightly, secretly or without making a fuss.", highkey: "Openly or very much.", periodt: "Used to end a point firmly: \"and that's final\".", bussin: "Really good, usually said about food.",
+  drip: "Stylish clothes or a cool look.", fire: "Excellent or amazing.", extra: "Over the top or dramatic.", basic: "Ordinary, following popular trends.", woke: "Aware of social issues and unfairness.",
+  savage: "Bold and brutally honest, often in a funny way.", glowup: "A big improvement in how someone looks or feels.", "glow up": "A big improvement in how someone looks or feels.",
+  noob: "A beginner, someone new at something.", op: "Overpowered (very strong), or the original poster in an online thread.", gg: "Good game. Said at the end of a game.", afk: "Away from keyboard.",
+  ftw: "For the win. Shows strong approval.", tldr: "Too long; didn't read. A short summary of a long text.", "tl;dr": "Too long; didn't read. A short summary of a long text.",
+  iykyk: "If you know, you know. An inside joke.", wyd: "What are you doing?", hmu: "Hit me up: contact me.", ily: "I love you.", bff: "Best friend forever.", bae: "Someone's partner or loved one.",
+  oof: "Said when something is awkward, painful or disappointing.", yeet: "To throw something hard, or an excited shout.", boomer: "An older person, or someone seen as out of touch.",
+  karen: "Slang for an entitled person who demands to speak to the manager.", cringe: "Embarrassing or awkward to watch.", delulu: "Delusional, believing something unrealistic.",
+  situationship: "A romantic relationship that isn't clearly defined.", "main character": "Acting as if you're the star of your own story.", npc: "Someone who acts without thinking for themselves, like a background video game character.",
+  ratio: "On social media, when a reply gets more likes than the original post, showing people disagree with it.", based: "Confident in your own opinion, even if unpopular.",
+  // common Indian English and Hinglish
+  yaar: "Hindi for \"friend\" or \"mate\", used casually.", jugaad: "A clever, low-cost fix or workaround.", timepass: "Something done just to pass time.", prepone: "To move an event to an earlier time (opposite of postpone).",
+  "do the needful": "Please do what's necessary. A formal Indian English phrase.", "out of station": "Away from your home town.", "passed out": "In Indian English, graduated from a college or school.",
+  bindaas: "Carefree and confident.", "scene kya hai": "What's the plan? or What's going on?", chill: "Relax, or a relaxed, calm person.", "chill pill": "Advice to calm down.",
+};
+function slangTarget(q) {
+  const s = q.trim().replace(/[?.!]+$/, "").toLowerCase();
+  const m = s.match(/^(?:what\s+(?:does|do|is)\s+)?["'“]?([a-z0-9;'\- ]{2,22}?)["'”]?\s+(?:mean|means|stand for|stands for|meaning)(?:\s+in\s+(?:slang|texting|chat|text|english|social media))?$/) ||
+            s.match(/^(?:meaning\s+of|define|what\s+is)\s+["'“]?([a-z0-9;'\- ]{2,22}?)["'”]?(?:\s+in\s+(?:slang|texting|chat|text|social media))?$/);
+  return m && SLANG[m[1].trim()] ? m[1].trim() : null;
+}
+
+// 3) Spelling: fixes typos against Compass's own word list, only for words it doesn't know
+function osa(a, b, max) {   // edit distance counting a swap of two neighbouring letters as one edit; stops early past max
+  const la = a.length, lb = b.length; if (Math.abs(la - lb) > max) return max + 1;
+  let p2 = null, p = Array.from({ length: lb + 1 }, (_, j) => j);
+  for (let i = 1; i <= la; i++) {
+    const c = [i]; let best = i;
+    for (let j = 1; j <= lb; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + cost);
+      if (p2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1);
+      c.push(v); if (v < best) best = v;
+    }
+    if (best > max) return max + 1;
+    p2 = p; p = c;
+  }
+  return p[lb];
+}
+const KEYROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+const KEYPOS = {}; KEYROWS.forEach((r, y) => [...r].forEach((ch, x) => KEYPOS[ch] = [x + y * 0.5, y]));
+function nearKey(a, b) { const p = KEYPOS[a], q = KEYPOS[b]; return p && q && Math.abs(p[0] - q[0]) <= 1.5 && Math.abs(p[1] - q[1]) <= 1; }
+class Speller {
+  constructor(text) {
+    this.freq = new Map(); this.byLen = new Map();
+    for (const line of text.split("\n")) {
+      const sp = line.indexOf(" "), w = sp < 0 ? line : line.slice(0, sp), n = sp < 0 ? 0 : +line.slice(sp + 1);
+      if (!w) continue; this.freq.set(w, n);
+      if (w.length >= 3 && (n >= 3 || !/\d/.test(w))) { if (!this.byLen.has(w.length)) this.byLen.set(w.length, []); this.byLen.get(w.length).push(w); }
+    }
+  }
+  has(w) { return this.freq.has(w); }
+  known(w, extra) { return this.freq.has(w) || STOP.has(w) || !!SLANG[w] || !!SHORTHAND[w] || !!(extra && extra(w)); }
+  morph(w) {   // a regular ending on a known word ("tiles", "heated", "quickly")
+    const t = [];
+    if (w.endsWith("ies")) t.push(w.slice(0, -3) + "y");
+    if (w.endsWith("es")) t.push(w.slice(0, -2));
+    if (w.endsWith("s")) t.push(w.slice(0, -1));
+    if (w.endsWith("ied")) t.push(w.slice(0, -3) + "y");
+    if (w.endsWith("ed")) t.push(w.slice(0, -2), w.slice(0, -1));
+    if (w.endsWith("ing")) t.push(w.slice(0, -3), w.slice(0, -3) + "e");
+    if (w.endsWith("ly")) t.push(w.slice(0, -2));
+    if (w.endsWith("er")) t.push(w.slice(0, -2), w.slice(0, -1));
+    if (w.endsWith("ness") || w.endsWith("ment")) t.push(w.slice(0, -4));
+    return t.some(x => x.length >= 4 && this.freq.has(x));
+  }
+  best(w) {
+    const L = w.length, max = L >= 7 ? 2 : 1;
+    let best = null, bestD = 0, bestKind = "", bestScore = Infinity, runner = Infinity;
+    for (let len = L - max; len <= L + max; len++) {
+      for (const c of this.byLen.get(len) || []) {
+        if (max === 2 && c[0] !== w[0] && c[1] !== w[1]) continue;
+        const d = osa(w, c, max); if (d > max) continue;
+        const f = this.freq.get(c) || 0;
+        if (f < (L <= 4 ? 200 : d === 2 ? 10 : L <= 6 ? 10 : 3)) continue;
+        let s = d * 10 - Math.log(f + 2) * 1.6, kind = "";
+        if (c.length === L && d === 1) {
+          let i = 0; while (c[i] === w[i]) i++;
+          if (c[i + 1] === w[i] && c[i] === w[i + 1]) kind = "swap";
+          else if (nearKey(c[i], w[i])) { kind = "near"; s -= 1.5; }
+          else kind = "sub";
+        } else if (d === 1 && c.length === L + 1 && c.replace(/(.)\1/, "$1") === w) { kind = "double"; s -= 2; }
+        else if (d === 1 && c.length === L - 1 && w.replace(/(.)\1/, "$1") === c) { kind = "double"; s -= 2; }
+        else kind = d === 1 ? "indel" : "two";
+        if (L <= 4 && !["swap", "near", "double"].includes(kind)) continue;   // short words: only slips of the finger
+        if (c[0] !== w[0]) { if (d === 2 || !(kind === "near" || kind === "swap")) continue; s += 3; }
+        if (s < bestScore) { runner = bestScore; bestScore = s; best = c; bestD = d; bestKind = kind; } else if (s < runner) runner = s;
+      }
+    }
+    if (!best) return null;
+    if (L <= 6 && runner - bestScore < 1.5) return null;   // two equally good guesses: leave it
+    return { w: best, d: bestD, kind: bestKind };
+  }
+  fix(q, extra) {
+    const changes = [];
+    const SUF = ["ing", "ed", "ly", "er", "es", "s"];
+    const out = q.replace(/[A-Za-z]+(?:'[a-z]+)?/g, (tok, off) => {
+      if (tok.length < 4 || tok.includes("'")) return tok;
+      const atStart = !q.slice(0, off).trim() || /[.!?]\s*$/.test(q.slice(0, off));
+      if (/[A-Z]/.test(tok.slice(1)) || (/^[A-Z]/.test(tok) && !atStart)) return tok;   // names and acronyms are left as typed
+      const w = tok.toLowerCase();
+      if (this.known(w, extra)) return tok;
+      const b = this.best(w); if (!b) return tok;
+      if (/^[A-Z]/.test(tok) && !(["swap", "double", "near"].includes(b.kind) && (this.freq.get(b.w) || 0) >= 200)) return tok;   // a capitalised first word may be a name
+      const c = b.w;
+      if (w.startsWith(c) && w.length - c.length <= 3 && b.kind !== "double") return tok;   // "hyderabadi", "linkedin": a known word plus a little, not a typo
+      if (this.morph(w) && b.kind !== "swap" && b.kind !== "double") return tok;   // a regular form of a known word ("leaking"): leave it
+      changes.push([tok, c]);
+      return /^[A-Z]/.test(tok) ? c.charAt(0).toUpperCase() + c.slice(1) : c;
+    });
+    return { text: out, changes };
+  }
+}
+
+// 4) Time: the time now, in other places, time differences and conversions, worked out with the device's clock
+const TZ_ABBR = { ist: "Asia/Kolkata", est: "America/New_York", edt: "America/New_York", et: "America/New_York", cst: "America/Chicago", cdt: "America/Chicago", ct: "America/Chicago",
+  mst: "America/Denver", mdt: "America/Denver", pst: "America/Los_Angeles", pdt: "America/Los_Angeles", pt: "America/Los_Angeles", gmt: "Etc/GMT", utc: "Etc/UTC", bst: "Europe/London",
+  cet: "Europe/Paris", cest: "Europe/Paris", eet: "Europe/Athens", jst: "Asia/Tokyo", kst: "Asia/Seoul", sgt: "Asia/Singapore", hkt: "Asia/Hong_Kong", aest: "Australia/Sydney",
+  aedt: "Australia/Sydney", awst: "Australia/Perth", nzst: "Pacific/Auckland", nzdt: "Pacific/Auckland", gst: "Asia/Dubai", pkt: "Asia/Karachi", npt: "Asia/Kathmandu", bdt: "Asia/Dhaka", sast: "Africa/Johannesburg", msk: "Europe/Moscow", wib: "Asia/Jakarta" };
+const TZ_NAME = { "Etc/GMT": "GMT", "Etc/UTC": "UTC" };
+const CITY_ALIAS = { "new york": "new york city", nyc: "new york city", ny: "new york city", "la": "los angeles", sf: "san francisco", "washington dc": "washington d.c.", "washington": "washington d.c.", dc: "washington d.c.",
+  bangalore: "bengaluru", bombay: "mumbai", madras: "chennai", calcutta: "kolkata", vizag: "visakhapatnam", vizagapatnam: "visakhapatnam", gurgaon: "gurugram", trivandrum: "thiruvananthapuram",
+  pondicherry: "puducherry", poona: "pune", baroda: "vadodara", mysore: "mysuru", allahabad: "prayagraj", benares: "varanasi", banaras: "varanasi", cochin: "kochi", calicut: "kozhikode",
+  mangalore: "mangaluru", belgaum: "belagavi", hubli: "hubballi", vijayawada: "vijayawada", secunderabad: "hyderabad", cyberabad: "hyderabad", "hitech city": "hyderabad", peking: "beijing", bombai: "mumbai",
+  "mecca": "makkah", "saint petersburg": "saint petersburg", "st petersburg": "saint petersburg", "ho chi minh": "ho chi minh city", saigon: "ho chi minh city", rangoon: "yangon", "hong kong": "hong kong" };
+const MULTI_TZ = new Set(["US", "CA", "AU", "RU", "BR", "MX", "ID", "KZ", "CD", "AR", "CL", "MN", "NZ", "ES", "PT", "EC", "FR", "GB"]);
+class Places {
+  constructor(data) {
+    this.c = data.cities; this.countries = data.countries; this.byName = new Map(); this.byCountry = new Map();
+    const norm = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z .'-]/g, "").replace(/\s+/g, " ").trim();
+    this.norm = norm;
+    for (const r of this.c) for (const n of [r[0], r[1]].filter(Boolean)) {
+      const k = norm(n); const prev = this.byName.get(k);
+      if (!prev || r[5] > prev[5]) this.byName.set(k, r);
+    }
+    for (const [iso, name] of Object.entries(this.countries)) this.byCountry.set(norm(name), iso);
+    const CA = { usa: "US", us: "US", america: "US", "united states of america": "US", "the us": "US", "the usa": "US", uk: "GB", britain: "GB", "great britain": "GB", england: "GB", "the uk": "GB",
+      uae: "AE", emirates: "AE", korea: "KR", "south korea": "KR", "north korea": "KP", russia: "RU", turkey: "TR", turkiye: "TR", holland: "NL", "the netherlands": "NL", burma: "MM",
+      "czech republic": "CZ", bharat: "IN", hindustan: "IN", "ivory coast": "CI", "vatican": "VA", "the philippines": "PH", scotland: "GB", wales: "GB" };
+    for (const [k, v] of Object.entries(CA)) this.byCountry.set(k, v);
+  }
+  capital(iso) { return this.c.filter(r => r[2] === iso && r[7]).sort((a, b) => b[5] - a[5])[0] || this.c.filter(r => r[2] === iso).sort((a, b) => b[5] - a[5])[0] || null; }
+  find(text) {   // a place name -> { name, iso, country, tz, lat, lon, kind }
+    let s = this.norm(String(text).replace(/\b(time|the time|right now|now|today|currently|city|country|local|standard)\b/gi, " ")).replace(/\s+/g, " ").trim();
+    if (!s) return null;
+    if (TZ_ABBR[s]) return { name: s.toUpperCase(), tz: TZ_ABBR[s], kind: "zone" };
+    let country = null, m = s.match(/^(.+?)[ ,]+(?:in )?([a-z .'-]+)$/);
+    const trySplit = (a, b) => { const iso = this.byCountry.get(b); if (!iso) return null; const city = this.c.filter(r => r[2] === iso && (this.norm(r[0]) === (CITY_ALIAS[a] || a) || this.norm(r[1]) === a)).sort((x, y) => y[5] - x[5])[0]; return city ? this.cityOut(city) : null; };
+    if (m) { const r = trySplit(m[1].trim(), m[2].trim()); if (r) return r; }
+    const iso = this.byCountry.get(s);
+    if (iso) { const cap = this.capital(iso); if (!cap) return null; return { name: this.countries[iso], iso, country: this.countries[iso], tz: cap[6], lat: cap[3], lon: cap[4], kind: "country", capital: cap[0], multi: MULTI_TZ.has(iso) }; }
+    const r = this.byName.get(CITY_ALIAS[s] || s);
+    return r ? this.cityOut(r) : null;
+  }
+  cityOut(r) { return { name: r[0], iso: r[2], country: this.countries[r[2]], tz: r[6], lat: r[3], lon: r[4], pop: r[5], kind: "city" }; }
+}
+function tzOffset(tz, date) {   // minutes ahead of UTC
+  try {
+    const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" }).formatToParts(date).find(x => x.type === "timeZoneName").value;
+    const m = p.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/); return m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +(m[3] || 0)) : 0;
+  } catch { return 0; }
+}
+function tzLabel(tz, date) {
+  try {
+    const long = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "long" }).formatToParts(date).find(x => x.type === "timeZoneName").value;
+    const off = tzOffset(tz, date), h = Math.floor(Math.abs(off) / 60), mm = Math.abs(off) % 60;
+    return `${TZ_NAME[tz] || long}, UTC${off < 0 ? "−" : "+"}${h}${mm ? ":" + String(mm).padStart(2, "0") : ""}`;
+  } catch { return tz; }
+}
+function fmtTime(date, tz, withDay = true) {
+  const o = { hour: "numeric", minute: "2-digit", hour12: true }; if (tz) o.timeZone = tz;
+  const t = new Intl.DateTimeFormat("en-IN", o).format(date).replace(/\s?(am|pm)/i, (x, a) => " " + a.toUpperCase());
+  if (!withDay) return t;
+  const d = new Intl.DateTimeFormat("en-IN", Object.assign({ weekday: "long", day: "numeric", month: "long" }, tz ? { timeZone: tz } : {})).format(date);
+  return `${t} on ${d}`;
+}
+function diffWords(mins) {
+  const a = Math.abs(mins), h = Math.floor(a / 60), m = a % 60;
+  return [h ? `${h} hour${h === 1 ? "" : "s"}` : "", m ? `${m} minute${m === 1 ? "" : "s"}` : ""].filter(Boolean).join(" ");
+}
+const TZ_OLD = { "Asia/Calcutta": "Asia/Kolkata", "Asia/Saigon": "Asia/Ho_Chi_Minh", "Asia/Katmandu": "Asia/Kathmandu", "Asia/Rangoon": "Asia/Yangon", "America/Buenos_Aires": "America/Argentina/Buenos_Aires", "Europe/Kiev": "Europe/Kyiv", "Asia/Dacca": "Asia/Dhaka", "Pacific/Truk": "Pacific/Chuuk" };
+function myTz() { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; return TZ_OLD[z] || z; } catch { return "UTC"; } }
+function placeName(p) { return p.kind === "zone" ? p.name : p.kind === "country" ? cname(p.name) : p.name + (p.country ? ", " + p.country : ""); }
+function parseClock(s) {
+  const m = s.match(/\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\b/i); if (!m) return null;
+  let h = +m[1], mi = +(m[2] || 0); const ap = (m[3] || "").replace(/\./g, "").toLowerCase();
+  if (h > 23 || mi > 59 || (!ap && !m[2] && h > 12 && h < 24 && false)) return null;
+  if (ap === "pm" && h < 12) h += 12; if (ap === "am" && h === 12) h = 0;
+  if (!ap && !m[2] && h <= 12 && !/\b(hours|hrs)\b/.test(s)) { /* "at 9" - read as given */ }
+  return h * 60 + mi;
+}
+function timeAnswer(q, now, P) {
+  const s = q.toLowerCase().replace(/[?!.]+$/g, "").replace(/\bwhat'?s\b/g, "what is").replace(/\s+/g, " ").trim();
+  const here = myTz(), dayMs = 86400000;
+  // the time and date here
+  if (/^(?:(?:what|wht) (?:is )?(?:the )?(?:current |exact )?time(?: is it)?(?: now| right now)?|what time is it(?: now| right now)?|(?:tell me |show me )?(?:the )?(?:current |exact )?time(?: now| please)?|time now|current time|time please|can you tell me the time)$/.test(s))
+    return { text: `It's ${fmtTime(now)} (${tzLabel(here, now)}), by this device's clock.`, tool: "Clock" };
+  if (/^(?:what is |what's )?(?:the )?(?:today'?s|todays|current) date(?: today)?$|^what(?: is the)? date(?: is it)?(?: today)?$|^(?:what is )?today'?s date$|^date today$|^what is the date$/.test(s) || /^what day is (?:it )?today$|^what day is it$|^which day is today$|^today is which day$/.test(s)) {
+    const d = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now);
+    return { text: `Today is ${d}.`, tool: "Clock" };
+  }
+  let m = s.match(/^what (?:is |was |will be )?(?:the )?(?:date|day)(?: is it| will it be| was it)? (tomorrow|yesterday|day after tomorrow|the day after tomorrow|day before yesterday|the day before yesterday)$/) ||
+          s.match(/^(tomorrow|yesterday|day after tomorrow|day before yesterday)(?:'s)? (?:date|day)$/) || s.match(/^(?:which|what) day (?:is|was) (tomorrow|yesterday)$/);
+  if (m) { const k = m[1].replace(/^the /, ""); const n = { tomorrow: 1, yesterday: -1, "day after tomorrow": 2, "day before yesterday": -2 }[k];
+    const d = new Date(now.getTime() + n * dayMs); const txt = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(d);
+    return { text: `${k.charAt(0).toUpperCase() + k.slice(1)} ${n < 0 ? "was" : "is"} ${txt}.`, tool: "Clock" }; }
+  if (/^(?:what|which) (?:year|month) is (?:it|this)(?: now)?$|^(?:what|which) is the current (?:year|month)$|^current (?:year|month)$/.test(s)) {
+    const isYear = /year/.test(s); return { text: isYear ? `It's ${now.getFullYear()}.` : `It's ${new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(now)}.`, tool: "Clock" };
+  }
+  if (!P) return null;
+  // time zone of a place
+  m = s.match(/^(?:what|which) (?:is the )?time ?zone (?:is |does )?(.+?)(?: in| use| follow| have)?$/) || s.match(/^(?:time ?zone|timezone) (?:of|in|for) (.+)$/) || s.match(/^(.+?) time ?zone$/);
+  if (m) { const p = P.find(m[1]); if (p && p.tz) return { text: `${placeName(p).replace(/^t/, "T")} ${p.multi ? "has more than one time zone. Its capital, " + p.capital + ", uses" : "uses"} ${tzLabel(p.tz, now)}.`, tool: "World clock" }; }
+  // difference between two places
+  m = s.match(/^(?:what is )?(?:the )?time difference (?:between )?(.+?) (?:and|&|vs|to|from) (.+)$/) || s.match(/^how (?:many hours|much time) (?:is )?(.+?) (?:ahead of|behind|from) (.+?)(?: in time)?$/);
+  if (m) {
+    const a = P.find(m[1]), b = P.find(m[2]);
+    if (a && b && a.tz && b.tz) {
+      const d = tzOffset(a.tz, now) - tzOffset(b.tz, now);
+      if (d === 0) return { text: `${placeName(a).replace(/^t/, "T")} and ${placeName(b)} are on the same time right now (${tzLabel(a.tz, now)}).`, tool: "World clock" };
+      const at = p => p.kind === "country" && p.multi ? `${cname(p.name)} (${p.capital})` : placeName(p);
+      return { text: `${placeName(a).replace(/^t/, "T")} is ${diffWords(d)} ${d > 0 ? "ahead of" : "behind"} ${placeName(b)} right now: it's ${fmtTime(now, a.tz, false)} in ${at(a)} when it's ${fmtTime(now, b.tz, false)} in ${at(b)}.${a.multi || b.multi ? " Countries with several time zones are counted by their capital." : ""}`, tool: "World clock" };
+    }
+  }
+  // convert a time between places: "3 pm IST to EST", "9 am in India in London", "when it's 9 am in India, what time is it in London"
+  m = s.match(/^(?:convert |what is |what time is )?(\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?)\s+(?:in\s+)?(.+?)\s+(?:to|in|into|=)\s+(.+?)(?: time)?$/) ||
+      s.match(/^(?:if|when) it(?:'s| is) (\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)?) in (.+?),? (?:what time is it|what is the time|what time will it be) in (.+)$/);
+  if (m && /\d/.test(m[1])) {
+    const from = P.find(m[2]), to = P.find(m[3]), t = parseClock(m[1]);
+    if (from && to && from.tz && to.tz && t !== null) {
+      let x = t + tzOffset(to.tz, now) - tzOffset(from.tz, now), day = "";
+      if (x >= 1440) { x -= 1440; day = " the next day"; } else if (x < 0) { x += 1440; day = " the day before"; }
+      const show = v => { const h = Math.floor(v / 60), mi = v % 60; return `${(h + 11) % 12 + 1}:${String(mi).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+      return { text: `${show(t)} in ${placeName(from)} is ${show(x)}${day} in ${placeName(to)}.`, tool: "World clock" };
+    }
+  }
+  // the time in a place
+  m = s.match(/^(?:what is )?(?:the )?(?:current |local )?time (?:now |right now )?(?:is it )?(?:in|at) (.+?)(?: now| right now)?$/) || s.match(/^what time is it (?:now )?in (.+?)(?: now| right now)?$/) ||
+      s.match(/^(?:current |local )?(.+?) time(?: now| right now)?$/);
+  if (m) {
+    const p = P.find(m[1]);
+    if (p && p.tz) {
+      const d = tzOffset(p.tz, now) - tzOffset(here, now);
+      const rel = d === 0 ? "the same as your time" : `${diffWords(d)} ${d > 0 ? "ahead of" : "behind"} your time`;
+      return { text: `It's ${fmtTime(now, p.tz)} in ${placeName(p)} (${tzLabel(p.tz, now)}). That's ${rel}.${p.multi ? ` ${cname(p.name).replace(/^t/, "T")} has several time zones; this is the time in ${p.capital}.` : ""}`, tool: "World clock" };
+    }
+  }
+  return null;
+}
+
+// 5) Places: where am I, distances between places
+function haversine(a, b) {
+  const R = 6371, r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLon = r(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function compass8(a, b) {   // direction of b as seen from a
+  const r = x => x * Math.PI / 180, y = Math.sin(r(b.lon - a.lon)) * Math.cos(r(b.lat)), x = Math.cos(r(a.lat)) * Math.sin(r(b.lat)) - Math.sin(r(a.lat)) * Math.cos(r(b.lat)) * Math.cos(r(b.lon - a.lon));
+  const deg = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(deg / 45) % 8];
+}
+function placeAnswer(q, P) {
+  const s = q.toLowerCase().replace(/[?!.]+$/g, "").replace(/\s+/g, " ").trim();
+  if (/^(?:where am i|where am i now|what is my (?:current )?location|what'?s my location|my location|which (?:country|city|place) am i in|where (?:do|am) i (?:live|stay)ing? now|can you (?:see|find|track) my location|do you know where i am|find my location)$/.test(s)) {
+    const tz = myTz();
+    let guess = "";
+    if (P) { const hits = P.c.filter(r => r[6] === tz); const isos = [...new Set(hits.map(r => r[2]))]; if (isos.length === 1) guess = ` Your device is set to ${tz.replace(/_/g, " ")} time, so you're probably in ${cname(P.countries[isos[0]])}.`; else if (tz) guess = ` Your device is set to ${tz.replace(/_/g, " ")} time, which gives a rough idea of your region.`; }
+    return { text: `I can't see your exact location. Compass doesn't use GPS or send anything off your device.${guess} If you tell me "I live in …", I'll remember it on this device.`, tool: "Location (private)" };
+  }
+  if (!P) return null;
+  const m = s.match(/^(?:what is |what's )?(?:the )?(?:distance|straight[- ]line distance) (?:between|from) (.+?) (?:and|to) (.+?)(?: in (?:km|kms|kilometres|kilometers|miles))?$/) ||
+            s.match(/^how (?:far|many (?:km|kms|kilometres|kilometers|miles)) is (?:it )?(?:from )?(.+?) (?:from|to) (.+?)(?: in (?:km|kms|kilometres|kilometers|miles))?$/) ||
+            s.match(/^how many (?:km|kms|kilometres|kilometers|miles) (?:is it )?(?:from )?(.+?) to (.+)$/) || s.match(/^(.+?) to (.+?) distance(?: in (?:km|kms|miles))?$/);
+  if (m) {
+    const a = P.find(m[1]), b = P.find(m[2]);
+    if (a && b && a.kind !== "zone" && b.kind !== "zone") {
+      const km = haversine(a, b);
+      if (km < 1) return { text: `${placeName(a)} and ${placeName(b)} are the same place in my city list.`, tool: "Distance calculator" };
+      const round = v => v >= 100 ? Math.round(v / 10) * 10 : Math.round(v);
+      const note = a.kind === "country" || b.kind === "country" ? " For countries I measure between their capitals." : "";
+      return { text: `${placeName(b).replace(/^t/, "T")} is about ${round(km).toLocaleString("en-IN")} km (${round(km * 0.621371).toLocaleString("en-IN")} miles) ${compass8(a, b)} of ${placeName(a)}, in a straight line. By road or rail it's usually 20–40% longer.${note}`, tool: "Distance calculator" };
+    }
+  }
+  return null;
+}
+const SLANG_WORDS = new Set("rizz sus cap bet lit slay stan simp mid tea fire drip extra basic oof yeet bae chill yaar vibe flex salty shade ghost ghosting savage woke cringe delulu based ratio noob karen boomer bussin periodt lowkey highkey jugaad timepass prepone bindaas situationship glowup".split(" "));
+function slangHead(w) { return !/\s/.test(w) && w.length <= 6 && !SLANG_WORDS.has(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1); }
 </script>
 <script>
 /* ---------- Model worker ---------- */
@@ -1462,7 +1813,13 @@ let MODEL_BASE = null;
 try { if (/^https?:$/.test(location.protocol)) MODEL_BASE = new URL("model/", location.href).href; } catch {}
 const workerSrc = document.getElementById("engine").textContent +
   "\nconst BASE = " + JSON.stringify(MODEL_BASE) + ";" + `
-let model, tok, stopFlag = false, K = null, HIST = false, FACTS = null, DOCS = null;
+let model, tok, stopFlag = false, K = null, HIST = false, FACTS = null, DOCS = null, SPELL = null, PLACES = null, FIXED = null;
+const _post = postMessage;
+postMessage = (m) => _post(m && m.type === "done" && FIXED ? Object.assign({ fixed: FIXED }, m) : m);
+function loadExtras() {   // word list and city table, fetched once in the background after the model is ready
+  fetchJson(new URL("../knowledge/vocab.json.gz", BASE).href).then(j => { SPELL = new Speller(j.v); }).catch(() => {});
+  fetchJson(new URL("../knowledge/cities.json.gz", BASE).href).then(j => { PLACES = new Places(j); }).catch(() => {});
+}
 async function fetchJson(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status);
   let b = new Uint8Array(await r.arrayBuffer());
@@ -1496,6 +1853,7 @@ async function load() {
   let params = 0;
   for (const e of man.tensors) params += e.shape.reduce((a, b) => a * b, 1);
   postMessage({ type: "ready", params, layers: man.config.n_layer, version: man.version || "", lookup: hasK, history: HIST });
+  loadExtras();
 }
 const SMALLTALK = /^(hi|hello|hey|thanks|thank you|good (morning|evening|night)|who are you|what('?s| is) your name|who (made|created|built|trained) you|are you |what can you do|how do you work|can i trust|why are you called)/i;
 const wiki = t => "https://simple.wikipedia.org/wiki/" + encodeURIComponent(t.replace(/ /g, "_"));
@@ -1528,8 +1886,19 @@ function badMaths(text) {
 const NOT_SURE = "I'm not sure about that. I couldn't find it in my sources, and I'd rather not guess. Try asking in a different way, for example: What is ... or Who was ...";
 async function ask(q, hist) {
   hist = HIST && Array.isArray(hist) && isFollowUp(q) ? hist.slice(-4) : [];
+  // time and places: worked out from the device's clock and Compass's city table
+  const tp = timeAnswer(q, new Date(), PLACES) || placeAnswer(q, PLACES);
+  if (tp) return postMessage({ type: "done", text: tp.text, kind: "🛠 " + tp.tool });
   const canned = cannedReply(q);
   if (canned) return postMessage({ type: "done", text: canned, kind: "About Compass" });
+  // slang and chat words: "what does fomo mean"
+  const sl = slangTarget(q);
+  if (sl) {
+    const senses = /\s/.test(sl) || !K ? null : await K.define(sl).catch(() => null);
+    const slang = SLANG[sl];
+    const text = senses ? formatDefinition(sl, senses.slice(0, 2)) + "\\nIn slang: " + slang : slangHead(sl) + " (slang): " + slang;
+    return postMessage({ type: "done", text, kind: "Slang dictionary", sources: senses ? [{ label: "WordNet", url: "https://wordnet.princeton.edu/" }] : undefined });
+  }
   // agents: hand exact jobs to a tool and say which one was used
   const tool = useTool(q, new Date());
   if (tool) return postMessage({ type: "done", text: tool.text, kind: "🛠 " + tool.tool });
@@ -1622,8 +1991,16 @@ onmessage = async (e) => {
   if (e.data.type === "stop") { stopFlag = true; return; }
   if (e.data.type === "docs") { const ps = (e.data.docs || []).flatMap(d => splitPassages(d.name, d.text)); DOCS = ps.length ? new DocIndex(ps) : null; return; }
   if (e.data.type !== "ask") return;
-  stopFlag = false;
-  try { await ask(e.data.q, e.data.hist); }
+  stopFlag = false; FIXED = null;
+  let q = e.data.q;
+  try {
+    const sh = expandShorthand(q);
+    let nq = sh.text;
+    if (SPELL) { const fx = SPELL.fix(nq, w => !!(DOCS && DOCS.df.has(normWord(w)))); nq = fx.text; }
+    const same = (a, b) => a.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() === b.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (nq && !same(nq, q)) { FIXED = nq; q = nq; }
+  } catch {}
+  try { await ask(q, e.data.hist); }
   catch (err) { postMessage({ type: "done", text: "Sorry, something went wrong: " + err.message }); }
 };
 if (!BASE) postMessage({ type: "error", message: "open this page from its website, where the model folder sits next to it" });
@@ -1638,7 +2015,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
 };
-const SITE_VERSION = "3.4.1";
+const SITE_VERSION = "3.5";
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 
@@ -1748,6 +2125,7 @@ function openChat(id) {
 function addExtras(m) {
   const b = bubble && bubble.parentElement; if (!b) return;
   if (m.kind) { const k = document.createElement("span"); k.className = "kind"; k.textContent = m.kind; b.querySelector(".who").appendChild(k); }
+  if (m.fixed) { const f = document.createElement("div"); f.className = "fixed"; f.textContent = "Read as: " + m.fixed; b.insertBefore(f, b.querySelector(".t")); }
   if (m.stopped) { const st = document.createElement("div"); st.className = "stopped"; st.textContent = "Stopped"; b.insertBefore(st, b.querySelector(".tools")); }
   const q0 = m.sources && m.sources.find(x => x.quote);
   if (q0) { const qd = document.createElement("blockquote"); qd.className = "quote"; qd.textContent = q0.quote.slice(0, 500); b.insertBefore(qd, b.querySelector(".tools")); }
@@ -1842,7 +2220,7 @@ worker.onmessage = (e) => {
     const text = (d.text || "").replace(/^\s+/, "") || (d.type === "done" ? "…" : "");
     setBubble(text, d.type === "partial");
     if (d.type === "done") {
-      const rec = { role: "assistant", text, note: pendingSafety ? pendingSafety.kind : undefined, sources: d.sources, kind: d.kind, stopped: d.stopped || undefined };
+      const rec = { role: "assistant", text, note: pendingSafety ? pendingSafety.kind : undefined, sources: d.sources, kind: d.kind, stopped: d.stopped || undefined, fixed: d.fixed };
       addExtras(rec);
       if (pendingSafety) addNote(pendingSafety.note, false);
       current.msgs.push(rec); current.updated = Date.now(); store.set("chats", chats); saveChatFile(current);
