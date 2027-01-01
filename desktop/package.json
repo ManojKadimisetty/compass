@@ -1,0 +1,13 @@
+{
+  "name": "compass-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Compass as a desktop app: runs fully on your computer, works offline and from a pendrive.",
+  "scripts": {
+    "prepare-site": "node prepare-site.js",
+    "build": "node prepare-site.js && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

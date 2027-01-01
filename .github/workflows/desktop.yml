@@ -1,0 +1,50 @@
+name: Compass Desktop (Windows)
+
+on:
+  push:
+    tags: ["desktop-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install build tools
+        run: npm ci
+      - name: Build the app and installers
+        run: npm run build
+      - name: Make the portable (pendrive) version
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path portable | Out-Null
+          Copy-Item src-tauri/target/release/compass.exe portable/Compass.exe
+          @"
+          Compass Desktop - portable version
+          ==================================
+          Copy this folder anywhere (even a pendrive) and double-click Compass.exe.
+          Everything Compass needs is inside Compass.exe: the model, its knowledge and the website.
+          It runs fully on this computer. Only the search words you send in Online mode leave it.
+
+          Needs Microsoft Edge WebView2, which comes with Windows 10 and 11.
+          Your chats and settings are kept for this Windows user on this computer.
+          Built from scratch by Sai Sri Manoj Kadimisetty - https://manojkadimisetty.github.io/compass/
+          "@ | Out-File -Encoding utf8 portable/README.txt
+          Compress-Archive -Path portable/* -DestinationPath Compass-portable-windows.zip
+      - name: Publish the downloads
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "desktop-build-${{ github.run_number }}" }
+          $files = @((Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe).FullName) + @((Get-ChildItem src-tauri/target/release/bundle/msi/*.msi).FullName) + @((Resolve-Path Compass-portable-windows.zip).Path)
+          gh release create $tag $files --title "Compass Desktop $tag" --notes "Compass as a Windows app. Download the Setup .exe to install, or the portable .zip to run from any folder or pendrive. Everything runs on your computer."
