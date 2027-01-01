@@ -2252,7 +2252,7 @@ async function load() {
   TASKS = parseFloat(man.version) >= 3.5;   // v3.5+ was trained on everyday tasks (emails, steps, word problems)
   K = new Knowledge(new URL("../knowledge/", BASE).href, fetchJson);
   let hasK = true; try { await K.init(); } catch { hasK = false; K = null; }
-  try { FACTS = await fetchJson(new URL("../knowledge/facts.json", BASE).href, { cache: "no-cache" });   // small file: always check for a newer copy } catch { FACTS = null; }
+  try { FACTS = await fetchJson(new URL("../knowledge/facts.json", BASE).href, { cache: "no-cache" }); } catch { FACTS = null; }
   let params = 0;
   for (const e of man.tensors) params += e.shape.reduce((a, b) => a * b, 1);
   postMessage({ type: "ready", params, layers: man.config.n_layer, version: man.version || "", lookup: hasK, history: HIST });
