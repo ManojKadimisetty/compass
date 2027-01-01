@@ -285,6 +285,54 @@
   .keys { font-size: .82em; color: var(--muted); margin: 14px 0 0; line-height: 1.9; }
   kbd { font-family: "Geist Mono", ui-monospace, monospace; font-size: .85em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; color: var(--text-2); }
 
+  /* vault */
+  dialog.vault { width: min(560px, 94vw); max-height: 92vh; overflow-y: auto; position: relative; }
+  .vclose { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border: 0; background: none; color: var(--muted); border-radius: 8px; display: grid; place-items: center; }
+  .vclose:hover { background: var(--surface-2); color: var(--text); }
+  .vin { width: 100%; height: 42px; margin: 6px 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; }
+  .vin:focus { outline: none; border-color: var(--accent); }
+  .vfeat { border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: var(--surface-2); }
+  .vfeat b { display: block; font-weight: 600; font-size: .94em; } .vfeat span { color: var(--muted); font-size: .86em; }
+  .vmethods { display: grid; gap: 8px; }
+  .vm { text-align: left; border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; color: var(--text); }
+  .vm:hover { border-color: var(--muted); } .vm b { display: block; font-weight: 600; font-size: .94em; } .vm span { color: var(--muted); font-size: .84em; }
+  .ok { color: var(--ok); font-weight: 600; font-size: .85em; }
+  .vcode { font-size: 1.25em; letter-spacing: .06em; text-align: center; padding: 14px; border: 1px dashed var(--line); border-radius: 12px; margin: 10px 0; background: var(--bg); }
+  .vtabs { margin: 8px 0 4px; flex-wrap: wrap; }
+  .vhead { display: flex; align-items: center; gap: 10px; padding-right: 36px; } .vhead h3 { flex: 1; }
+  .vlist { display: grid; gap: 6px; max-height: 300px; overflow-y: auto; }
+  .vrow { border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 10px; background: var(--surface-2); }
+  .vt { display: flex; gap: 10px; align-items: baseline; } .vt b { flex: 1; font-weight: 500; font-size: .92em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vpw { font-size: .8em; color: var(--text-2); }
+  .va { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .va button { border: 1px solid var(--line); background: var(--surface); color: var(--text-2); border-radius: 6px; padding: 2px 8px; font-size: .78em; }
+  .va button:hover { color: var(--text); border-color: var(--muted); }
+  .vsel { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 3px 6px; font: inherit; font-size: .9em; }
+  .doc-add.danger { color: #f4212e; }
+  .pgrid { display: grid; grid-template-columns: repeat(3, 64px); gap: 22px; justify-content: center; padding: 18px; touch-action: none; user-select: none; }
+  .pdot { width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface-2); position: relative; }
+  .pdot::after { content: ""; position: absolute; inset: 24px; border-radius: 50%; background: var(--muted); }
+  .pdot.on { border-color: var(--accent); } .pdot.on::after { background: var(--accent); inset: 20px; }
+  .dialbox { display: flex; align-items: center; gap: 18px; justify-content: center; flex-wrap: wrap; padding: 8px 0; }
+  .dial { position: relative; width: 230px; height: 230px; touch-action: none; user-select: none; cursor: grab; border-radius: 50%; }
+  .dial:active { cursor: grabbing; } .dial:focus-visible { outline-offset: 4px; }
+  .dial svg { width: 100%; height: 100%; }
+  .d-ring { fill: var(--surface-2); stroke: var(--line); stroke-width: 3; }
+  .dial line.t { stroke: var(--dim); stroke-width: 1.2; } .dial line.tb { stroke: var(--text); stroke-width: 2.4; }
+  .dial text { fill: var(--text-2); font: 600 11px "Geist Mono", monospace; text-anchor: middle; }
+  .d-knob { fill: var(--surface); stroke: var(--line); stroke-width: 2; }
+  .d-mark { fill: var(--accent); }
+  .dnum { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.5em; font-weight: 500; pointer-events: none; }
+  .dseq { display: flex; flex-wrap: wrap; gap: 6px; min-width: 120px; max-width: 160px; }
+  .dseq span { border: 1px solid var(--line); border-radius: 7px; padding: 2px 8px; font-size: .9em; } .dseq .dhint { border: 0; color: var(--dim); font-size: .84em; }
+  .picbox { position: relative; margin: 10px auto; max-width: 100%; width: fit-content; cursor: crosshair; user-select: none; }
+  .picbox img { display: block; max-width: 100%; max-height: 52vh; border-radius: 10px; }
+  .picgrid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(to right, rgba(255,255,255,.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.12) 1px, transparent 1px); background-size: 12.5% 12.5%; border-radius: 10px; }
+  .tap { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 12px; font-weight: 700; box-shadow: 0 0 0 3px rgba(0,0,0,.35); }
+  .lock-suggest { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 10px 12px; margin: 10px 0 0 42px; font-size: .9em; color: var(--text-2); }
+  .lock-suggest span { flex: 1; min-width: 180px; }
+  .chat-row .lk { color: var(--dim); display: grid; place-items: center; padding-left: 8px; } .chat-row .lk .i { width: 14px; height: 14px; }
+
   .scrim { display: none; }
   @media (max-width: 1100px) {
     body:not(.no-ctx) .ctx { position: fixed; top: 0; bottom: 0; right: 0; z-index: 40; width: min(320px, 90vw); box-shadow: var(--shadow); border-left: 1px solid var(--line); transform: translateX(100%); transition: transform .2s; }
@@ -321,6 +369,7 @@
   <button class="rb" id="memoryBtn" aria-label="My memory"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-6 6c0 2.2 1.2 3.6 2.2 4.7.6.7.8 1.3.8 2.3h6c0-1 .2-1.6.8-2.3 1-1.1 2.2-2.5 2.2-4.7a6 6 0 0 0-6-6zM9.5 20h5"/></svg><span class="badge" id="memCount"></span><span class="tip">My memory</span></button>
   <button class="rb" id="docsBtn" aria-label="My documents"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg><span class="badge" id="docsCount"></span><span class="tip">My documents</span></button>
   <button class="rb" id="folderBtn" aria-label="Save chats to a folder" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="tip lbl">Save chats to a folder</span></button>
+  <button class="rb" id="vaultBtn" aria-label="Vault: locked chats"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><g class="state"><path d="M8 10V7a4 4 0 0 1 8 0v3"/></g><circle cx="12" cy="15.5" r="1.3" fill="currentColor"/></svg><span class="tip">Vault</span></button>
   <span class="spacer"></span>
   <button class="rb" id="layoutBtn" aria-label="Arrange panels and shortcuts"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg><span class="tip">Panels and shortcuts</span></button>
   <button class="rb" id="themeBtn" aria-label="Themes"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/><circle cx="16" cy="10" r="1.2" fill="currentColor"/><path d="M12 21a2 2 0 0 1 0-4h1.5a2.5 2.5 0 0 0 0-5"/></svg><span class="tip">Themes</span></button>
@@ -405,6 +454,8 @@
   <p class="sub" style="margin-top:8px">Tap the microphone and speak. You can also say "new chat", "stop", "dark mode", "light mode", "lights out" or "read again".</p>
   <form method="dialog"><button class="done">Done</button></form>
 </dialog>
+
+<dialog id="vaultDlg" class="vault"><button class="vclose" aria-label="Close" onclick="this.closest('dialog').close()"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div id="vaultBody"></div></dialog>
 
 <dialog id="layoutDlg">
   <h3>Arrange panels and shortcuts</h3>
@@ -2015,7 +2066,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
 };
-const SITE_VERSION = "3.5";
+const SITE_VERSION = "3.6";
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 
@@ -2081,7 +2132,7 @@ const chatEl = $("chat"), input = $("input"), send = $("send"), main = $("main")
 function renderHistory() {
   if (typeof renderContext === "function") setTimeout(renderContext, 0);
   const h = $("history"), q = ($("chatSearch")?.value || "").trim().toLowerCase();
-  const list = chats.slice().reverse().filter(c => !q || c.title.toLowerCase().includes(q) || c.msgs.some(m => m.text.toLowerCase().includes(q)));
+  const list = chats.slice().reverse().filter(c => !(c.locked && c.hidden && !c._open)).filter(c => !q || c.title.toLowerCase().includes(q) || c.msgs.some(m => m.text.toLowerCase().includes(q)));
   h.innerHTML = list.length ? "" : `<div class="empty">${q ? "No chats match your search." : "Your chats will appear here."}</div>`;
   const day = 864e5, start = new Date(); start.setHours(0, 0, 0, 0);
   const group = c => { const t = c.msgs.length ? (c.updated || c.id) : c.id; return t >= +start ? "Today" : t >= start - day ? "Yesterday" : t >= start - 7 * day ? "Previous 7 days" : t >= start - 30 * day ? "Previous 30 days" : "Older"; };
@@ -2090,12 +2141,13 @@ function renderHistory() {
     const g = group(c);
     if (g !== last) { const el = document.createElement("div"); el.className = "grp"; el.textContent = g; h.appendChild(el); last = g; }
     const row = document.createElement("div"); row.className = "chat-row" + (current && c.id === current.id ? " active" : "");
+    if (c.locked) { const lk = document.createElement("span"); lk.className = "lk"; lk.title = c._open ? "Locked chat (open for now)" : "Locked chat"; lk.innerHTML = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>'; row.appendChild(lk); }
     const b = document.createElement("button"); b.className = "open"; b.textContent = c.title; b.title = c.title;
     b.onclick = () => { if (!busy) { openChat(c.id); document.body.classList.remove("side-open"); } };
     const del = document.createElement("button"); del.className = "del"; del.title = "Delete chat"; del.setAttribute("aria-label", "Delete chat");
     del.innerHTML = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
     del.onclick = (e) => { e.stopPropagation(); if (busy || !confirm(`Delete "${c.title}" from this device?`)) return;
-      chats = chats.filter(x => x.id !== c.id); store.set("chats", chats); if (current && current.id === c.id) { current = null; showHome(); } renderHistory(); };
+      chats = chats.filter(x => x.id !== c.id); if (typeof V !== "undefined" && V.data && V.data.chats[c.id]) { delete V.data.chats[c.id]; saveData(); } store.set("chats", chats); if (current && current.id === c.id) { current = null; showHome(); } renderHistory(); };
     row.append(b, del); h.appendChild(row);
   }
 }
@@ -2111,9 +2163,13 @@ function showHome() {
       `<button class="tile" data-q="${q}"><b>${t}</b><span>${q}</span></button>`).join("")}</div>`;
   chatEl.querySelectorAll(".tile").forEach(t => t.onclick = () => ask(t.dataset.q));
 }
-function newChat() { if (busy) return; current = null; showHome(); renderHistory(); input.focus(); }
+function leaveChat() { const c = current; if (!c) return; if (typeof vaultTrack === "function") vaultTrack(c); if (c.viewOnce && c._open) { chats = chats.filter(x => x.id !== c.id); if (V.data) { delete V.data.chats[c.id]; saveData(); } store.set("chats", chats); } }
+function newChat() { if (busy) return; leaveChat(); current = null; showHome(); renderHistory(); input.focus(); }
 function openChat(id) {
-  current = chats.find(c => c.id === id); chatEl.innerHTML = "";
+  const target = chats.find(c => c.id === id); if (!target) return;
+  if (target.locked && !target._open) { openVault(V.on ? "chatpw" : "unlock", { c: target }); return; }
+  if (current && current.id !== id) leaveChat();
+  current = target; chatEl.innerHTML = "";
   current.msgs.forEach(m => {
     bubble = addMsg(m.role, m.text);
     if (m.role === "assistant") addExtras(m);
@@ -2197,6 +2253,7 @@ function replyLocal(text, kind, sources) {
   setBubble(text, false);
   const rec = { role: "assistant", text, kind, sources };
   addExtras(rec); current.msgs.push(rec); store.set("chats", chats); saveChatFile(current); memCount();
+  if (typeof vaultSuggest === "function") { const lastQ = current.msgs.slice().reverse().find(m => m.role === "user"); if (lastQ) vaultSuggest(lastQ.text); }
   pendingSafety = null; busy = false; bubble = null; updateSend(); input.focus();
   if (prefs.voice === "on") speak(text);
 }
@@ -2226,6 +2283,7 @@ worker.onmessage = (e) => {
       if (pendingSafety) addNote(pendingSafety.note, false);
       current.msgs.push(rec); current.updated = Date.now(); store.set("chats", chats); saveChatFile(current);
       if (typeof renderContext === "function") renderContext();
+      if (typeof vaultSuggest === "function") { const lastQ = current.msgs.slice().reverse().find(m => m.role === "user"); if (lastQ) vaultSuggest(lastQ.text); }
       pendingSafety = null;
       busy = false; bubble = null; updateSend(); input.focus();
       if (prefs.voice === "on" && !d.stopped) speak(text);
@@ -2736,6 +2794,8 @@ const KEY_ACTIONS = [
   ["online", "Switch online or offline", "", () => $("onlineBtn").click()],
   ["themes", "Open themes", "", () => $("themes").showModal()],
   ["layout", "Open arrange panels", "", () => $("layoutDlg").showModal()],
+  ["vault", "Open vault", "", () => openVault()],
+  ["lock", "Lock vault now", "", () => { if (V.open) vaultLock(); }],
 ];
 const RESERVED = new Set(["Ctrl+T", "Ctrl+W", "Ctrl+N", "Ctrl+Shift+N", "Ctrl+Shift+T", "Ctrl+Shift+W", "Ctrl+Tab", "Ctrl+L", "Ctrl+R", "Ctrl+F4", "Alt+F4", "Ctrl+Q"]);
 let keys = Object.assign(Object.fromEntries(KEY_ACTIONS.map(a => [a[0], a[2]])), store.get("keys", {}));
@@ -2805,6 +2865,475 @@ var renderContext = function () {
 };
 renderContext();
 
+
+/* ---------- Vault: locked chats, on this device only (website v3.6) ----------
+   How it works: one random master key opens the vault. Each way of unlocking (picture taps, safe dial, pattern,
+   password, fingerprint, recovery code) wraps that master key with a key made from the secret plus the unique ID.
+   Each locked chat is encrypted with its own key; the vault keeps those keys and the chat passwords.
+   Everything uses the browser's own Web Crypto. Nothing is sent anywhere. */
+const V = {
+  meta: store.get("vault", null),          // public part: salts, wrapped keys, settings, attempt counter
+  mk: null, data: null, decoy: false, idleT: null,
+  get on() { return !!this.meta; }, get open() { return !!this.mk || this.decoy; },
+};
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+async function kdf(secret, saltB64) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(secret), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: unb64(saltB64), iterations: 310000 }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function aesKeyFromRaw(raw) { return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]); }
+async function seal(key, bytes) { const iv = rnd(12); return { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes)) }; }
+async function unseal(key, box) { return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(box.iv) }, key, unb64(box.ct))); }
+const secretOf = (method, value, uid) => method + ":" + value + "\u0000" + String(uid || "").trim().toLowerCase();
+async function sha(s) { return b64(await crypto.subtle.digest("SHA-256", typeof s === "string" ? enc.encode(s) : s)); }
+function saveMeta() { store.set("vault", V.meta); }
+const WORDS = "amber river tiger lotus cedar maple comet falcon harbor ivory jasmine koala lemon mango nectar orbit pearl quartz ruby saffron tulip umber velvet willow zephyr banyan coral delta ember frost garnet hazel indigo jade kite lagoon meadow nova opal pepper quill raven sierra topaz violet walnut".split(" ");
+function newChatPassword() { const r = rnd(4); return `${WORDS[r[0] % WORDS.length]}-${WORDS[r[1] % WORDS.length]}-${10 + (r[2] % 90)}-${WORDS[r[3] % WORDS.length]}`; }
+function newRecovery() { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = rnd(20); return [...r].map(x => A[x % A.length]).join("").match(/.{4}/g).join("-"); }
+
+// --- creating, opening and locking the vault ---
+async function vaultCreate(uid, methods, decoyPw) {
+  const mkRaw = rnd(32), mk = await aesKeyFromRaw(mkRaw);
+  V._uid = uid;
+  V.meta = { v: 1, wraps: {}, settings: { autoLock: 5, lockOnHide: true }, fails: 0, lockUntil: 0, log: [], pending: [], created: Date.now() };
+  for (const [m, val] of Object.entries(methods)) await addWrap(m, val, mkRaw);
+  const recovery = newRecovery(); await addWrap("recovery", recovery.replace(/-/g, ""), mkRaw);
+  if (decoyPw) { const s = b64(rnd(16)); V.meta.decoy = { salt: s, h: await sha(secretOf("decoy", decoyPw, uid) + s) }; }
+  V.mk = mk; V.data = { chats: {}, created: Date.now() }; await saveData(); saveMeta(); armIdle();
+  return recovery;
+}
+async function addWrap(method, value, mkRaw) {
+  const salt = b64(rnd(16));
+  if (method === "fingerprint") { const key = await aesKeyFromRaw(value.prf); V.meta.wraps.fingerprint = { cred: value.cred, prfSalt: value.prfSalt, box: await seal(key, mkRaw) }; return; }
+  const key = await kdf(secretOf(method, value, V._uid), salt);
+  V.meta.wraps[method] = Object.assign({ salt, box: await seal(key, mkRaw) }, method === "picture" ? { photo: value.photoId } : {});
+}
+async function saveData() { if (!V.mk) return; V.meta.data = await seal(V.mk, enc.encode(JSON.stringify(V.data))); saveMeta(); }
+function lockWait() { const w = (V.meta.lockUntil || 0) - Date.now(); return w > 0 ? Math.ceil(w / 1000) : 0; }
+async function vaultUnlock(method, value, uid) {
+  if (!V.meta) return { ok: false, msg: "No vault yet." };
+  const wait = lockWait(); if (wait) return { ok: false, msg: `Too many wrong tries. Please wait ${wait} seconds.` };
+  try {
+    let key;
+    if (method === "fingerprint") key = await aesKeyFromRaw(value);
+    else {
+      if (method === "password" && V.meta.decoy && (await sha(secretOf("decoy", value, uid) + V.meta.decoy.salt)) === V.meta.decoy.h) { V.decoy = true; V.meta.fails = 0; saveMeta(); armIdle(); return { ok: true, decoy: true }; }
+      const w = V.meta.wraps[method]; if (!w) return { ok: false, msg: "That unlock method isn't set up." };
+      key = await kdf(secretOf(method, value, uid), w.salt);
+    }
+    const w = V.meta.wraps[method];
+    const mkRaw = await unseal(key, w.box);
+    V.mk = await aesKeyFromRaw(mkRaw); V._mkRaw = mkRaw; V._uid = uid;
+    V.data = V.meta.data ? JSON.parse(dec.decode(await unseal(V.mk, V.meta.data))) : { chats: {} };
+    V.meta.fails = 0; V.meta.lockUntil = 0; saveMeta();
+    await vaultAfterOpen(); armIdle();
+    return { ok: true };
+  } catch {
+    V.meta.fails = (V.meta.fails || 0) + 1; V.meta.log = [{ t: Date.now(), m: method }].concat(V.meta.log || []).slice(0, 50);
+    const f = V.meta.fails;
+    if (f >= 20) { await vaultWipe(); return { ok: false, wiped: true, msg: "20 wrong tries. The vault and its locked chats have been erased, as set." }; }
+    if (f >= 3) V.meta.lockUntil = Date.now() + Math.min(300, 2 ** (f - 3) * 5) * 1000;
+    saveMeta();
+    return { ok: false, msg: `That didn't match.${f >= 15 ? ` Warning: ${20 - f} more wrong tr${20 - f === 1 ? "y" : "ies"} will erase the vault and its locked chats.` : ""}${lockWait() ? ` Wait ${lockWait()} seconds before trying again.` : ""}` };
+  }
+}
+async function vaultLock() {
+  if (V.mk) { await flushLocked(); await saveData(); }
+  V.mk = null; V._mkRaw = null; V._uid = null; V.data = null; V.decoy = false; clearTimeout(V.idleT);
+  for (const c of chats) if (c.locked) { if (current && current.id === c.id) { current = null; showHome(); } c.msgs = []; c._open = false; c._raw = null; c._pw = null; c.title = "Locked chat"; }
+  renderHistory(); vaultBadge();
+}
+async function vaultWipe() {
+  chats = chats.filter(c => !c.locked); if (current && current.locked) { current = null; showHome(); }
+  V.meta = null; V.mk = null; V.data = null; V.decoy = false; store.set("vault", null); store.set("chats", chats); renderHistory(); vaultBadge();
+}
+function armIdle() {
+  clearTimeout(V.idleT); const m = V.meta && V.meta.settings.autoLock;
+  if (V.open && m) V.idleT = setTimeout(() => vaultLock(), m * 60000);
+  vaultBadge();
+}
+["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => { if (V.open) armIdle(); }, { passive: true }));
+document.addEventListener("visibilitychange", () => { if (document.hidden && V.open && V.meta && V.meta.settings.lockOnHide) vaultLock(); });
+
+// --- locked chats ---
+async function chatKeyOf(c) { const e = V.data && V.data.chats[c.id]; return e && e.key ? aesKeyFromRaw(unb64(e.key)) : null; }
+async function lockChat(c) {
+  if (!V.mk || V.decoy) return false;
+  let e = V.data.chats[c.id]; if (!e) e = V.data.chats[c.id] = { title: c.title, password: newChatPassword(), added: Date.now() };
+  if (!e.key) e.key = b64(rnd(32));
+  e.title = c.title === "Locked chat" ? e.title : c.title;
+  c.locked = true; c._open = true; c.hidden = !!e.hidden;
+  await encryptChat(c); await saveData(); store.set("chats", chats); renderHistory();
+  return true;
+}
+async function unlockChatForever(c) {   // take the lock off: the chat goes back to normal storage
+  if (!c._open) return;
+  c.locked = false; delete c.enc; delete c.wrapPw; c.hidden = false;
+  if (V.data && V.data.chats[c.id]) { delete V.data.chats[c.id].key; V.data.chats[c.id].locked = false; }
+  await saveData(); store.set("chats", chats); renderHistory();
+}
+async function encryptChat(c) {
+  // with the vault open, use its copy of the chat key; with only the chat's password typed, use what that opened
+  const e = V.data && V.data.chats[c.id] && V.data.chats[c.id].key ? V.data.chats[c.id] : (c._raw && c._pw ? { key: b64(c._raw), password: c._pw, title: c.title } : null);
+  if (!e) return;
+  const key = await aesKeyFromRaw(unb64(e.key));
+  if (e !== (V.data && V.data.chats[c.id])) e.title = c.title;
+  c.enc = await seal(key, enc.encode(JSON.stringify({ title: e.title, msgs: c.msgs })));
+  // the chat's own password also opens it, so "forgot the vault" still leaves each chat reachable with its password
+  const s = b64(rnd(16)), pk = await kdf(secretOf("chat", e.password, ""), s);
+  c.wrapPw = { salt: s, box: await seal(pk, unb64(e.key)) };
+  c._dirty = false;
+}
+async function decryptChat(c, rawKey) {
+  const key = await aesKeyFromRaw(rawKey);
+  const p = JSON.parse(dec.decode(await unseal(key, c.enc)));
+  c.msgs = p.msgs; c.title = p.title; c._open = true; c._raw = rawKey;
+}
+async function openLockedWithPassword(c, pw) {
+  try { const pk = await kdf(secretOf("chat", pw, ""), c.wrapPw.salt); const raw = await unseal(pk, c.wrapPw.box); await decryptChat(c, raw); c._pw = pw; return true; } catch { return false; }
+}
+async function flushLocked() { for (const c of chats) if (c.locked && c._open && c._dirty && (V.mk || (c._raw && c._pw))) await encryptChat(c); }
+async function vaultAfterOpen() {
+  // add chats that ended while the vault was closed, then open every locked chat for this session
+  for (const id of V.meta.pending || []) { const c = chats.find(x => x.id === id); if (c && !V.data.chats[id]) V.data.chats[id] = { title: c.title, password: newChatPassword(), added: Date.now() }; }
+  V.meta.pending = [];
+  for (const c of chats) if (c.locked && !c._open) { const e = V.data.chats[c.id]; if (e && e.key) { try { await decryptChat(c, unb64(e.key)); } catch {} } }
+  purgeExpired(); await saveData(); renderHistory();
+}
+function vaultTrack(c) {   // a chat has ended: put it in the password file
+  if (!c || !V.meta || c.locked) return;
+  if (V.mk && !V.decoy) { if (!V.data.chats[c.id]) { V.data.chats[c.id] = { title: c.title, password: newChatPassword(), added: Date.now() }; saveData(); } else if (V.data.chats[c.id].title !== c.title) { V.data.chats[c.id].title = c.title; saveData(); } }
+  else if (!(V.meta.pending || []).includes(c.id)) { V.meta.pending = (V.meta.pending || []).concat(c.id).slice(-200); saveMeta(); }
+}
+function purgeExpired() {
+  const now = Date.now(), before = chats.length;
+  chats = chats.filter(c => !(c.expires && c.expires < now));
+  if (chats.length !== before) { store.set("chats", chats); renderHistory(); }
+}
+// storage: locked chats are written only in encrypted form
+const _set = store.set.bind(store);
+store.set = (k, v) => {
+  if (k === "chats" && Array.isArray(v)) {
+    v = v.map(c => c.locked ? { id: c.id, title: "Locked chat", locked: true, hidden: !!c.hidden, updated: c.updated, expires: c.expires, viewOnce: c.viewOnce, enc: c.enc, wrapPw: c.wrapPw, msgs: [] } : c);
+    for (const c of chats) if (c.locked && c._open) { c._dirty = true; }
+    if (chats.some(c => c._dirty && (V.mk || (c._raw && c._pw)))) setTimeout(async () => { await flushLocked(); _set("chats", chats.map(c => c.locked ? { id: c.id, title: "Locked chat", locked: true, hidden: !!c.hidden, updated: c.updated, expires: c.expires, viewOnce: c.viewOnce, enc: c.enc, wrapPw: c.wrapPw, msgs: [] } : c)); }, 50);
+  }
+  _set(k, v);
+};
+purgeExpired();
+
+// --- smart suggestions: offer to lock a chat with private details ---
+const SENSITIVE = /\b(password|passcode|pin|otp|cvv|bank account|account number|ifsc|aadhaa?r|pan card|pan number|salary|credit card|debit card|upi id|passport|medical|diagnos\w*|prescription|my health|loan account)\b/i;
+function vaultSuggest(q) {
+  if (!current || current.locked || current._noSuggest || !SENSITIVE.test(q)) return;
+  const bar = document.createElement("div"); bar.className = "lock-suggest";
+  bar.innerHTML = `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>This chat has private details. Lock it in your vault?</span><button class="doc-add" data-a="lock">Lock chat</button><button class="doc-add" data-a="no">No thanks</button>`;
+  bar.querySelector('[data-a="no"]').onclick = () => { current._noSuggest = true; bar.remove(); };
+  bar.querySelector('[data-a="lock"]').onclick = async () => { bar.remove(); if (!V.on) return openVault("setup"); if (!V.mk) { V.afterUnlock = () => lockChat(current); return openVault("unlock"); } await lockChat(current); };
+  chatEl.appendChild(bar); main.scrollTop = main.scrollHeight;
+}
+function vaultBadge() {
+  const b = $("vaultBtn"); if (!b) return;
+  b.setAttribute("aria-pressed", V.open ? "true" : "false");
+  b.querySelector(".tip").textContent = !V.on ? "Vault: lock chats" : V.open ? "Vault (open) · click to manage" : "Vault (locked)";
+  b.querySelector(".state").innerHTML = V.open ? '<path d="M8 10V7a4 4 0 0 1 7.8-1.2"/>' : '<path d="M8 10V7a4 4 0 0 1 8 0v3"/>';
+}
+
+/* ---------- Vault screens ---------- */
+const vd = () => $("vaultDlg"), vb = () => $("vaultBody");
+function openVault(view, arg) { if (!vd().open) vd().showModal(); renderVault(view || (!V.on ? "intro" : V.open ? "manage" : "unlock"), arg); }
+const esc2 = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let setup = null;
+function renderVault(view, arg) {
+  const B = vb(); B.innerHTML = ""; B.dataset.view = view;
+  const h = (html) => { const d = document.createElement("div"); d.innerHTML = html; B.appendChild(d); return d; };
+  if (view === "intro") {
+    h(`<h3>Your vault</h3><p class="sub">Lock any chat so only you can open it. The vault keeps a password for every chat, and opens only inside Compass on this device. Nothing is uploaded.</p>
+      <div class="vfeat"><b>Unlock your way</b><span>Picture taps, a safe dial, a pattern, a password or your fingerprint</span></div>
+      <div class="vfeat"><b>Every chat gets a password</b><span>Saved in the vault when a chat ends. Change it, or lock the chat with it</span></div>
+      <div class="vfeat"><b>Protected</b><span>Hidden chats, auto-lock, a decoy password, and the vault erases itself after 20 wrong tries</span></div>
+      <div class="doc-actions"><button class="done" id="vStart">Set up my vault</button></div>`);
+    $("vStart").onclick = () => { setup = { step: 1, methods: {} }; renderVault("setup"); };
+    return;
+  }
+  if (view === "setup") {
+    if (!setup) setup = { step: 1, methods: {} };
+    if (setup.step === 1) {
+      h(`<h3>Step 1 of 4 · Your unique ID</h3><p class="sub">Pick an ID only you know, like a username. You'll use it with your unlock method every time, so the vault stays safe even if someone sees your taps or dial numbers.</p>
+        <input class="vin" id="vUid" placeholder="For example manoj_vault_27" autocomplete="off" value="${esc2(setup.uid || "")}"><p class="doc-msg" id="vMsg"></p>
+        <div class="doc-actions"><button class="done" id="vNext">Next</button></div>`);
+      $("vUid").focus();
+      $("vNext").onclick = () => { const u = $("vUid").value.trim(); if (u.length < 4) { $("vMsg").textContent = "Use at least 4 characters."; return; } setup.uid = u; setup.step = 2; renderVault("setup"); };
+      return;
+    }
+    if (setup.step === 2) {
+      const done = m => setup.methods[m] ? ' <span class="ok">✓ set</span>' : "";
+      h(`<h3>Step 2 of 4 · How you unlock</h3><p class="sub">Set up at least one. You can add more later.</p>
+        <div class="vmethods">
+          <button class="vm" data-m="picture"><b>Picture password${done("picture")}</b><span>Choose a photo and tap spots on it in order</span></button>
+          <button class="vm" data-m="dial"><b>Safe dial${done("dial")}</b><span>Turn a combination dial, like a real safe</span></button>
+          <button class="vm" data-m="pattern"><b>Pattern${done("pattern")}</b><span>Join dots in a pattern</span></button>
+          <button class="vm" data-m="password"><b>Password${done("password")}</b><span>Type a password</span></button>
+          <button class="vm" data-m="fingerprint"><b>Fingerprint, face or Windows Hello${done("fingerprint")}</b><span>Uses your device's own lock</span></button>
+        </div><p class="doc-msg" id="vMsg"></p>
+        <div class="doc-actions"><button class="doc-add" id="vBack">Back</button><button class="done" id="vNext" style="margin:0;flex:1">Next</button></div>`);
+      B.querySelectorAll(".vm").forEach(b => b.onclick = () => renderVault("method", { m: b.dataset.m, mode: "set" }));
+      $("vBack").onclick = () => { setup.step = 1; renderVault("setup"); };
+      $("vNext").onclick = () => { if (!Object.keys(setup.methods).length) { $("vMsg").textContent = "Set up at least one way to unlock."; return; } setup.step = 3; renderVault("setup"); };
+      return;
+    }
+    if (setup.step === 3) {
+      h(`<h3>Step 3 of 4 · Decoy password (optional)</h3><p class="sub">If someone forces you to open the vault, type this instead of your real password. It opens an empty vault and shows no locked chats.</p>
+        <input class="vin" id="vDecoy" type="password" placeholder="Leave empty to skip" autocomplete="new-password"><p class="doc-msg" id="vMsg"></p>
+        <div class="doc-actions"><button class="doc-add" id="vBack">Back</button><button class="done" id="vNext" style="margin:0;flex:1">Create my vault</button></div>`);
+      $("vBack").onclick = () => { setup.step = 2; renderVault("setup"); };
+      $("vNext").onclick = async () => {
+        const d = $("vDecoy").value; if (d && setup.methods.password && d === setup.methods.password) { $("vMsg").textContent = "The decoy must be different from your real password."; return; }
+        $("vNext").disabled = true; $("vMsg").textContent = "Creating your vault…";
+        try { setup.recovery = await vaultCreate(setup.uid, setup.methods, d); for (const c of chats) if (!c.locked) vaultTrack(c); await saveData(); setup.step = 4; renderVault("setup"); }
+        catch (e) { $("vMsg").textContent = "Couldn't create the vault: " + e.message; $("vNext").disabled = false; }
+      };
+      return;
+    }
+    if (setup.step === 4) {
+      h(`<h3>Step 4 of 4 · Your recovery code</h3><p class="sub">If you ever forget how to open the vault, this code (with your unique ID) opens it. Write it down or print it and keep it safe. Compass can't show it again, and without it a forgotten vault can't be opened.</p>
+        <div class="vcode mono">${setup.recovery}</div>
+        <label class="doc-toggle"><input type="checkbox" id="vSaved"> I've saved my recovery code somewhere safe</label>
+        <div class="doc-actions"><button class="doc-add" id="vCopy">Copy</button><button class="doc-add" id="vPrint">Print</button><button class="done" id="vNext" style="margin:0;flex:1" disabled>Finish</button></div>`);
+      $("vSaved").onchange = e => $("vNext").disabled = !e.target.checked;
+      $("vCopy").onclick = () => navigator.clipboard?.writeText(setup.recovery);
+      $("vPrint").onclick = () => { const w = window.open("", "_blank"); if (w) { w.document.write(`<pre style="font:20px monospace">Compass vault recovery code\n\n${setup.recovery}\n\nKeep this safe. Use it with your unique ID.</pre>`); w.print(); } };
+      $("vNext").onclick = () => { setup = null; renderVault("manage"); };
+      return;
+    }
+  }
+  if (view === "method") { renderMethod(B, arg); return; }
+  if (view === "unlock") {
+    const ms = Object.keys(V.meta.wraps).filter(m => m !== "recovery"), pick = arg && arg.m || ms[0] || "recovery";
+    const NAMES = { picture: "Picture", dial: "Safe dial", pattern: "Pattern", password: "Password", fingerprint: "Fingerprint", recovery: "Recovery code" };
+    h(`<h3>Open your vault</h3><p class="sub">${arg && arg.reason ? esc2(arg.reason) : "Enter your unique ID, then unlock."}</p>
+      <input class="vin" id="vUid2" placeholder="Your unique ID" autocomplete="off">
+      <div class="seg vtabs">${ms.concat("recovery").map(m => `<button data-m="${m}" aria-pressed="${m === pick}">${NAMES[m]}</button>`).join("")}</div><div id="vWidget"></div>
+      <p class="doc-msg" id="vMsg">${lockWait() ? `Too many wrong tries. Please wait ${lockWait()} seconds.` : V.meta.fails >= 15 ? `Warning: ${20 - V.meta.fails} wrong tries left before the vault erases itself.` : ""}</p>`);
+    B.querySelectorAll(".vtabs button").forEach(b => b.onclick = () => renderVault("unlock", Object.assign({}, arg, { m: b.dataset.m })));
+    const tryIt = async (m, val) => {
+      const uid = $("vUid2").value.trim();
+      if (m !== "fingerprint" && !uid) { $("vMsg").textContent = "Enter your unique ID first."; $("vUid2").focus(); return; }
+      $("vMsg").textContent = "Checking…";
+      const r = await vaultUnlock(m, val, uid);
+      if (r.ok) { const after = V.afterUnlock; V.afterUnlock = null; renderVault("manage"); if (after) after(); }
+      else if (r.wiped) { renderVault("intro"); alert(r.msg); }
+      else $("vMsg").textContent = r.msg;
+    };
+    renderMethod($("vWidget"), { m: pick, mode: "unlock", done: tryIt });
+    if (pick !== "fingerprint") $("vUid2").focus(); else $("vUid2").hidden = true;
+    return;
+  }
+  if (view === "chatpw") {
+    const c = arg.c;
+    h(`<h3>Open locked chat</h3><p class="sub">Type this chat's password, or open the whole vault.</p>
+      <input class="vin" id="vCpw" placeholder="Chat password, for example amber-42-river" autocomplete="off"><p class="doc-msg" id="vMsg"></p>
+      <div class="doc-actions"><button class="doc-add" id="vVault">Open vault instead</button><button class="done" id="vGo" style="margin:0;flex:1">Open chat</button></div>`);
+    $("vCpw").focus();
+    const go = async () => { const ok = await openLockedWithPassword(c, $("vCpw").value.trim()); if (ok) { vd().close(); openChat(c.id); } else { V.meta.log = [{ t: Date.now(), m: "chat password" }].concat(V.meta.log || []).slice(0, 50); saveMeta(); $("vMsg").textContent = "That password didn't match. Forgot it? Open the vault to see it."; } };
+    $("vGo").onclick = go; $("vCpw").onkeydown = e => { if (e.key === "Enter") go(); };
+    $("vVault").onclick = () => { V.afterUnlock = () => { vd().close(); openChat(c.id); }; renderVault("unlock"); };
+    return;
+  }
+  if (view === "manage") {
+    if (V.decoy) {
+      h(`<h3>Your vault</h3><p class="sub">No chats are saved in the vault yet.</p><div class="doc-actions"><button class="done" id="vLockNow">Lock vault</button></div>`);
+      $("vLockNow").onclick = () => { vaultLock(); vd().close(); }; return;
+    }
+    const rows = Object.entries(V.data.chats).map(([id, e]) => ({ id: +id, e, c: chats.find(x => x.id === +id) })).filter(r => r.c).sort((a, b) => (b.c.updated || b.c.id) - (a.c.updated || a.c.id));
+    const s = V.meta.settings;
+    h(`<div class="vhead"><h3>Your vault</h3><button class="doc-add" id="vLockNow">Lock now</button></div>
+      <p class="sub">Every chat gets a password when it ends. Lock a chat to encrypt it; a locked chat opens with the vault or with its own password.</p>
+      <div class="vlist">${rows.length ? rows.map(r => `<div class="vrow" data-id="${r.id}">
+        <div class="vt"><b>${r.c.locked ? "🔒 " : ""}${esc2(r.c.locked ? r.e.title : r.c.title)}</b><span class="mono vpw" data-pw="${esc2(r.e.password)}">••••••••</span></div>
+        <div class="va"><button data-a="show" title="Show password">Show</button><button data-a="copy">Copy</button><button data-a="change">Change</button>
+          <button data-a="lock">${r.c.locked ? "Unlock" : "Lock"}</button>${r.c.locked ? `<button data-a="hide">${r.c.hidden ? "Unhide" : "Hide"}</button><button data-a="expire">${r.c.viewOnce ? "View once ✓" : r.c.expires ? "Expires " + new Date(r.c.expires).toLocaleDateString("en-IN") : "Expiry"}</button>` : ""}</div></div>`).join("") : `<p class="doc-msg">Your chats will appear here when they end.</p>`}</div>
+      <div class="label">Settings</div>
+      <label class="switch">Lock when I switch tabs or minimise<input type="checkbox" id="vHide" ${s.lockOnHide ? "checked" : ""}></label>
+      <label class="switch">Auto-lock after idle<select id="vIdle" class="vsel">${[1, 5, 15, 30, 0].map(m => `<option value="${m}" ${s.autoLock === m ? "selected" : ""}>${m ? m + " min" : "Never"}</option>`).join("")}</select></label>
+      <div class="doc-actions"><button class="doc-add" id="vAddM">Add an unlock method</button><button class="doc-add" id="vLog">Attempt log (${(V.meta.log || []).length})</button><button class="doc-add" id="vNewRec">New recovery code</button><button class="doc-add danger" id="vDel">Delete vault</button></div>
+      <div id="vExtra"></div>`);
+    $("vLockNow").onclick = () => { vaultLock(); vd().close(); };
+    $("vHide").onchange = e => { s.lockOnHide = e.target.checked; saveMeta(); };
+    $("vIdle").onchange = e => { s.autoLock = +e.target.value; saveMeta(); armIdle(); };
+    $("vAddM").onclick = () => renderVault("method-pick");
+    $("vLog").onclick = () => { $("vExtra").innerHTML = `<div class="label">Failed unlock attempts</div>` + ((V.meta.log || []).length ? V.meta.log.map(l => `<div class="kv"><span>${new Date(l.t).toLocaleString("en-IN")}</span><span>${esc2(l.m)}</span></div>`).join("") + `<div class="doc-actions"><button class="doc-add" id="vLogClr">Clear log</button></div>` : `<p class="doc-msg">No failed attempts.</p>`); const c = $("vLogClr"); if (c) c.onclick = () => { V.meta.log = []; saveMeta(); renderVault("manage"); }; };
+    $("vNewRec").onclick = async () => { const code = newRecovery(); await addWrap("recovery", code.replace(/-/g, ""), V._mkRaw); saveMeta(); $("vExtra").innerHTML = `<div class="label">New recovery code (the old one no longer works)</div><div class="vcode mono">${code}</div>`; };
+    $("vDel").onclick = async () => { if (!confirm("Delete the vault? Locked chats will be unlocked and kept as normal chats first.")) return; for (const c of chats) if (c.locked && c._open) { c.locked = false; delete c.enc; delete c.wrapPw; c.hidden = false; } V.meta = null; V.mk = null; V.data = null; store.set("vault", null); store.set("chats", chats); renderHistory(); vaultBadge(); renderVault("intro"); };
+    B.querySelectorAll(".vrow").forEach(row => {
+      const id = +row.dataset.id, c = chats.find(x => x.id === id), e = V.data.chats[id], pwEl = row.querySelector(".vpw");
+      row.querySelectorAll("button").forEach(btn => btn.onclick = async () => {
+        const a = btn.dataset.a;
+        if (a === "show") { const on = pwEl.textContent.startsWith("•"); pwEl.textContent = on ? e.password : "••••••••"; btn.textContent = on ? "Hide" : "Show"; }
+        if (a === "copy") { navigator.clipboard?.writeText(e.password); btn.textContent = "Copied"; setTimeout(() => btn.textContent = "Copy", 1200); }
+        if (a === "change") { const p = prompt("New password for this chat (at least 6 characters). Leave empty for a new random one:", ""); if (p === null) return; if (p && p.length < 6) return alert("Use at least 6 characters."); e.password = p || newChatPassword(); if (c.locked) await encryptChat(c); await saveData(); store.set("chats", chats); renderVault("manage"); }
+        if (a === "lock") { if (c.locked) await unlockChatForever(c); else await lockChat(c); renderVault("manage"); }
+        if (a === "hide") { c.hidden = !c.hidden; e.hidden = c.hidden; await saveData(); store.set("chats", chats); renderHistory(); renderVault("manage"); }
+        if (a === "expire") {
+          const v = prompt("Type \"once\" to delete this chat after it's opened once, a date like 2027-02-01 to delete it on that day, or leave empty to keep it:", c.viewOnce ? "once" : c.expires ? new Date(c.expires).toISOString().slice(0, 10) : "");
+          if (v === null) return; c.viewOnce = /^once$/i.test(v.trim()); c.expires = /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? new Date(v.trim() + "T23:59:59").getTime() : undefined;
+          store.set("chats", chats); renderVault("manage");
+        }
+      });
+    });
+    return;
+  }
+  if (view === "method-pick") {
+    h(`<h3>Add an unlock method</h3><div class="vmethods">${["picture", "dial", "pattern", "password", "fingerprint"].map(m => `<button class="vm" data-m="${m}"><b>${{ picture: "Picture password", dial: "Safe dial", pattern: "Pattern", password: "Password", fingerprint: "Fingerprint, face or Windows Hello" }[m]}${V.meta.wraps[m] ? ' <span class="ok">✓ set (replace)</span>' : ""}</b></button>`).join("")}</div>
+      <div class="doc-actions"><button class="doc-add" id="vBack">Back</button></div>`);
+    B.querySelectorAll(".vm").forEach(b => b.onclick = () => renderVault("method", { m: b.dataset.m, mode: "add" }));
+    $("vBack").onclick = () => renderVault("manage"); return;
+  }
+}
+
+/* ---------- The unlock widgets: picture taps, safe dial, pattern, password, fingerprint ---------- */
+function renderMethod(B, arg) {
+  const { m, mode } = arg, setting = mode !== "unlock";
+  const finish = async (val) => {   // a method has produced its secret
+    if (mode === "unlock") return arg.done(m, val);
+    if (mode === "set") { setup.methods[m] = val; renderVault("setup"); }
+    if (mode === "add") { await addWrap(m, val, V._mkRaw); saveMeta(); renderVault("manage"); }
+  };
+  const back = setting ? `<div class="doc-actions"><button class="doc-add" id="vMBack">Back</button></div>` : "";
+  const wrap = document.createElement("div"); B.appendChild(wrap);
+  const bindBack = () => { const x = wrap.querySelector("#vMBack"); if (x) x.onclick = () => mode === "set" ? renderVault("setup") : renderVault("method-pick"); };
+  if (m === "password" || m === "recovery") {
+    wrap.innerHTML = `${setting ? `<h3>Password</h3><p class="sub">At least 8 characters.</p>` : ""}<input class="vin" id="vPw" type="password" placeholder="${m === "recovery" ? "Recovery code, for example ABCD-EFGH-…" : "Password"}" autocomplete="${setting ? "new-password" : "current-password"}">
+      ${setting ? `<input class="vin" id="vPw2" type="password" placeholder="Type it again" autocomplete="new-password">` : ""}<p class="doc-msg" id="vPMsg"></p>
+      <div class="doc-actions"><button class="done" id="vPGo" style="margin:0;flex:1">${setting ? "Save" : "Unlock"}</button></div>${back}`;
+    bindBack();
+    const go = () => { let v = wrap.querySelector("#vPw").value; if (m === "recovery") v = v.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (setting) { if (v.length < 8) return wrap.querySelector("#vPMsg").textContent = "Use at least 8 characters."; if (v !== wrap.querySelector("#vPw2").value) return wrap.querySelector("#vPMsg").textContent = "The two don't match."; }
+      finish(v); };
+    wrap.querySelector("#vPGo").onclick = go; wrap.querySelector("#vPw").onkeydown = e => { if (e.key === "Enter" && !setting) go(); };
+    return;
+  }
+  if (m === "pattern") {
+    wrap.innerHTML = `${setting ? `<h3>Pattern</h3><p class="sub">Join at least 4 dots${setting ? ", then draw it again to confirm" : ""}.</p>` : `<p class="sub" style="margin:10px 0 4px">Draw your pattern.</p>`}
+      <div class="pgrid" id="vPat">${Array.from({ length: 9 }, (_, i) => `<button class="pdot" data-i="${i}" aria-label="Dot ${i + 1}"></button>`).join("")}</div><p class="doc-msg" id="vPMsg"></p>
+      <div class="doc-actions"><button class="doc-add" id="vPClr">Clear</button><button class="done" id="vPGo" style="margin:0;flex:1">${setting ? "Next" : "Unlock"}</button></div>${back}`;
+    bindBack();
+    let seq = [], first = null, down = false;
+    const grid = wrap.querySelector("#vPat"), dots = [...grid.children];
+    const add = i => { if (!seq.includes(i)) { seq.push(i); dots[i].classList.add("on"); dots[i].dataset.n = seq.length; } };
+    const clear = () => { seq = []; dots.forEach(d => { d.classList.remove("on"); delete d.dataset.n; }); };
+    grid.addEventListener("pointerdown", e => { const d = e.target.closest(".pdot"); if (!d) return; down = true; grid.setPointerCapture(e.pointerId); add(+d.dataset.i); e.preventDefault(); });
+    grid.addEventListener("pointermove", e => { if (!down) return; const el = document.elementFromPoint(e.clientX, e.clientY); const d = el && el.closest && el.closest(".pdot"); if (d) add(+d.dataset.i); });
+    grid.addEventListener("pointerup", () => { down = false; });
+    wrap.querySelector("#vPClr").onclick = clear;
+    wrap.querySelector("#vPGo").onclick = () => {
+      const msg = wrap.querySelector("#vPMsg");
+      if (seq.length < 4) return msg.textContent = "Join at least 4 dots.";
+      if (setting && !first) { first = seq.join(""); clear(); msg.textContent = "Now draw the same pattern again."; wrap.querySelector("#vPGo").textContent = "Save"; return; }
+      if (setting && first !== seq.join("")) { first = null; clear(); wrap.querySelector("#vPGo").textContent = "Next"; return msg.textContent = "The patterns didn't match. Start again."; }
+      finish(seq.join("")); clear();
+    };
+    return;
+  }
+  if (m === "dial") {
+    wrap.innerHTML = `${setting ? `<h3>Safe dial</h3><p class="sub">Turn the dial by dragging, scrolling or with the arrow keys. Stop on a number and press <b>Set number</b>. Direction counts, like a real safe: each number remembers whether you turned right (R) or left (L) to reach it. Use 3 to 6 numbers.</p>` : `<p class="sub" style="margin:10px 0 4px">Turn the dial to each number and press Set number.</p>`}
+      <div class="dialbox"><div class="dial" id="vDial" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="59" aria-valuenow="0" aria-label="Combination dial">
+        <svg viewBox="-122 -126 244 248" aria-hidden="true"><circle r="104" class="d-ring"/><g id="vDialFace">${Array.from({ length: 60 }, (_, i) => { const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 88 : 82; return `<line x1="${Math.sin(a) * r1}" y1="${-Math.cos(a) * r1}" x2="${Math.sin(a) * 96}" y2="${-Math.cos(a) * 96}" class="${i % 5 ? "t" : "tb"}"/>` + (i % 10 ? "" : `<text x="${Math.sin(a) * 68}" y="${-Math.cos(a) * 68 + 5}">${i}</text>`); }).join("")}</g>
+        <circle r="34" class="d-knob"/><path d="M0 -105 l-9 -15 h18z" class="d-mark"/></svg><div class="dnum mono" id="vDialN">0</div></div>
+        <div class="dseq" id="vSeq"></div></div><p class="doc-msg" id="vPMsg"></p>
+      <div class="doc-actions"><button class="doc-add" id="vDClr">Start over</button><button class="doc-add" id="vDSet">Set number</button><button class="done" id="vDGo" style="margin:0;flex:1">${setting ? "Next" : "Unlock"}</button></div>${back}`;
+    bindBack();
+    const dial = wrap.querySelector("#vDial"), face = wrap.querySelector("#vDialFace"), nEl = wrap.querySelector("#vDialN");
+    let ang = 0, lastDir = "R", seq = [], first = null;
+    const num = () => ((Math.round(-ang / 6) % 60) + 60) % 60;
+    const draw = () => { face.setAttribute("transform", `rotate(${ang})`); nEl.textContent = num(); dial.setAttribute("aria-valuenow", num()); };
+    const turn = d => { if (!d) return; lastDir = d > 0 ? "L" : "R"; ang += d; draw(); if (navigator.vibrate && Math.abs(d) >= 6) navigator.vibrate(4); };
+    const showSeq = () => wrap.querySelector("#vSeq").innerHTML = seq.map(x => `<span class="mono">${setting ? x : "•"}</span>`).join("") || `<span class="dhint">No numbers yet</span>`;
+    showSeq();
+    dial.addEventListener("wheel", e => { e.preventDefault(); turn((e.deltaY > 0 ? -1 : 1) * 6); }, { passive: false });
+    let drag = null;
+    dial.addEventListener("pointerdown", e => { const r = dial.getBoundingClientRect(); drag = { cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; drag.a = Math.atan2(e.clientY - drag.cy, e.clientX - drag.cx); dial.setPointerCapture(e.pointerId); });
+    dial.addEventListener("pointermove", e => { if (!drag) return; const a = Math.atan2(e.clientY - drag.cy, e.clientX - drag.cx); let d = (a - drag.a) * 180 / Math.PI; if (d > 180) d -= 360; if (d < -180) d += 360; if (Math.abs(d) >= 3) { turn(Math.round(d / 6) * 6 || Math.sign(d) * 6); drag.a = a; } });
+    dial.addEventListener("pointerup", () => { drag = null; });
+    dial.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); turn(-6); } if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); turn(6); } if (e.key === "Enter") wrap.querySelector("#vDSet").click(); });
+    wrap.querySelector("#vDSet").onclick = () => { if (seq.length >= 6) return; seq.push(lastDir + num()); showSeq(); wrap.querySelector("#vPMsg").textContent = ""; };
+    wrap.querySelector("#vDClr").onclick = () => { seq = []; showSeq(); };
+    wrap.querySelector("#vDGo").onclick = () => {
+      const msg = wrap.querySelector("#vPMsg");
+      if (seq.length < 3) return msg.textContent = "Set at least 3 numbers.";
+      if (setting && !first) { first = seq.join(","); seq = []; showSeq(); msg.textContent = "Now enter the same combination again to confirm."; wrap.querySelector("#vDGo").textContent = "Save"; return; }
+      if (setting && first !== seq.join(",")) { first = null; seq = []; showSeq(); wrap.querySelector("#vDGo").textContent = "Next"; return msg.textContent = "The combinations didn't match. Start again."; }
+      finish(seq.join(",")); seq = []; showSeq();
+    };
+    draw(); dial.focus();
+    return;
+  }
+  if (m === "picture") {
+    const G = 8;   // the photo is split into an 8 × 8 grid; each tap counts as the square it lands in
+    wrap.innerHTML = `${setting ? `<h3>Picture password</h3><p class="sub">Choose a photo, then tap 4 to 6 spots on it in order. Each tap fills a square of the grid, so you don't need to be pixel-perfect. Then tap them again to confirm.</p>
+      <label class="doc-add" style="display:inline-block">Choose photo<input type="file" id="vPic" accept="image/*" hidden></label>` : `<p class="sub" style="margin:10px 0 4px">Tap your spots in order.</p>`}
+      <div class="picbox" id="vPicBox" hidden><img id="vImg" alt="Your vault picture"><div class="picgrid" id="vPG"></div></div><p class="doc-msg" id="vPMsg"></p>
+      <div class="doc-actions"><button class="doc-add" id="vPClr">Clear taps</button><button class="done" id="vPGo" style="margin:0;flex:1">${setting ? "Next" : "Unlock"}</button></div>${back}`;
+    bindBack();
+    const box = wrap.querySelector("#vPicBox"), img = wrap.querySelector("#vImg"), pg = wrap.querySelector("#vPG"), msg = wrap.querySelector("#vPMsg");
+    let taps = [], first = null, photoId = null, photoHash = "";
+    const show = src => { img.src = src; box.hidden = false; };
+    const paint = () => { pg.innerHTML = taps.map((cell, i) => { const x = cell % G, y = Math.floor(cell / G); return `<span class="tap" style="left:${(x + .5) / G * 100}%;top:${(y + .5) / G * 100}%">${setting ? i + 1 : ""}</span>`; }).join(""); };
+    box.onclick = e => { if (taps.length >= 6) return; const r = img.getBoundingClientRect(); const x = Math.min(G - 1, Math.floor((e.clientX - r.left) / r.width * G)), y = Math.min(G - 1, Math.floor((e.clientY - r.top) / r.height * G)); taps.push(y * G + x); paint(); msg.textContent = ""; };
+    wrap.querySelector("#vPClr").onclick = () => { taps = []; paint(); };
+    if (setting) wrap.querySelector("#vPic").onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const url = await new Promise(res => { const im = new Image(); im.onload = () => { const s = Math.min(1, 900 / Math.max(im.width, im.height)); const c = document.createElement("canvas"); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .85)); }; im.src = URL.createObjectURL(f); });
+      photoHash = (await sha(url)).slice(0, 16); photoId = "vaultpic"; await fsStore.set("vaultpic", url); show(url); taps = []; first = null; paint();
+    };
+    else fsStore.get("vaultpic").then(async url => { if (url) { photoHash = (await sha(url)).slice(0, 16); show(url); } else msg.textContent = "The vault picture is missing on this device. Use another method or your recovery code."; });
+    wrap.querySelector("#vPGo").onclick = () => {
+      if (box.hidden) return msg.textContent = "Choose a photo first.";
+      if (taps.length < (setting ? 4 : 1)) return msg.textContent = "Tap at least 4 spots.";
+      const val = photoHash + "|" + taps.join(",");
+      if (setting && !first) { first = val; taps = []; paint(); msg.textContent = "Now tap the same spots again, in the same order."; wrap.querySelector("#vPGo").textContent = "Save"; return; }
+      if (setting && first !== val) { first = null; taps = []; paint(); wrap.querySelector("#vPGo").textContent = "Next"; return msg.textContent = "The taps didn't match. Start again."; }
+      finish(setting ? Object.assign(new String(val), { photoId }) : val); taps = []; paint();
+    };
+    return;
+  }
+  if (m === "fingerprint") {
+    const ok = window.PublicKeyCredential && navigator.credentials;
+    wrap.innerHTML = `${setting ? `<h3>Fingerprint, face or Windows Hello</h3><p class="sub">Uses your device's own lock. Your fingerprint never leaves the device; the browser gives Compass a secret only after you confirm.</p>` : ""}
+      <p class="doc-msg" id="vPMsg">${ok ? "" : "This browser doesn't support it. Try Chrome or Edge."}</p>
+      <div class="doc-actions"><button class="done" id="vFGo" style="margin:0;flex:1" ${ok ? "" : "disabled"}>${setting ? "Set up" : "Unlock with fingerprint"}</button></div>${back}`;
+    bindBack();
+    const msg = wrap.querySelector("#vPMsg");
+    wrap.querySelector("#vFGo").onclick = async () => {
+      try {
+        if (setting) {
+          const prfSalt = b64(rnd(32));
+          const cred = await navigator.credentials.create({ publicKey: { rp: { name: "Compass" }, user: { id: rnd(16), name: "compass-vault", displayName: "Compass vault" },
+            challenge: rnd(32), pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], authenticatorSelection: { userVerification: "required", residentKey: "preferred" }, extensions: { prf: {} } } });
+          const credId = b64(cred.rawId);
+          const get = await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: "public-key", id: unb64(credId) }], userVerification: "required", extensions: { prf: { eval: { first: unb64(prfSalt) } } } } });
+          const r = get.getClientExtensionResults().prf;
+          if (!r || !r.results || !r.results.first) { msg.textContent = "This device can't give Compass a secret from your fingerprint (the browser needs passkey PRF support). Use another method."; return; }
+          finish({ cred: credId, prfSalt, prf: new Uint8Array(r.results.first) });
+        } else {
+          const w = V.meta.wraps.fingerprint;
+          const get = await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: "public-key", id: unb64(w.cred) }], userVerification: "required", extensions: { prf: { eval: { first: unb64(w.prfSalt) } } } } });
+          const r = get.getClientExtensionResults().prf;
+          if (!r || !r.results) { msg.textContent = "Couldn't read the fingerprint secret. Use another method."; return; }
+          finish(new Uint8Array(r.results.first));
+        }
+      } catch (e) { msg.textContent = e.name === "NotAllowedError" ? "Cancelled." : "Couldn't use the device lock: " + e.message; }
+    };
+    return;
+  }
+}
+vd().addEventListener("close", () => { vb().innerHTML = ""; });
+vaultBadge();
+
+$("vaultBtn").onclick = () => openVault();
 </script>
 </body>
 </html>
