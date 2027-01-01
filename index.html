@@ -74,6 +74,7 @@
   .rb .badge { position: absolute; top: 4px; right: 3px; min-width: 16px; height: 16px; border-radius: 99px; background: var(--accent); color: var(--accent-ink);
     font-size: 10px; font-weight: 600; display: grid; place-items: center; padding: 0 4px; }
   .rb .badge:empty { display: none; }
+  .rb[hidden] { display: none; }
   .rb .tip { position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); white-space: nowrap; background: var(--text); color: var(--bg);
     font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 6px; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 50; }
   body.rail-right .rb .tip { left: auto; right: calc(100% + 10px); }
@@ -274,6 +275,12 @@
   .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
   .switch input:checked { background: var(--accent); }
   .switch input:checked::after { transform: translateX(16px); background: var(--accent-ink); }
+  .keyrow { display: flex; align-items: center; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line-2); font-size: .92em; }
+  .keyrow span { flex: 1; }
+  .keyrow kbd:empty::before { content: "Not set"; color: var(--dim); font-family: "Schibsted Grotesk", system-ui, sans-serif; }
+  .keyrow button { border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); border-radius: 7px; padding: 3px 10px; font-size: .85em; }
+  .keyrow button.wait { border-color: var(--accent); color: var(--text); }
+  kbd:empty { display: none; } .keyrow kbd:empty { display: inline-block; border: 0; }
   .keys { font-size: .82em; color: var(--muted); margin: 14px 0 0; line-height: 1.9; }
   kbd { font-family: "Geist Mono", ui-monospace, monospace; font-size: .85em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; color: var(--text-2); }
 
@@ -309,19 +316,19 @@
 <nav class="rail" id="rail" aria-label="Compass">
   <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="currentColor" stroke="none"/></svg></div>
   <button class="rb new" id="newBtn" aria-label="New chat"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="tip">New chat</span></button>
-  <button class="rb" id="railChats" aria-label="Show or hide chats" aria-pressed="true"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="tip">Chats <kbd>Ctrl B</kbd></span></button>
+  <button class="rb" id="railChats" aria-label="Show or hide chats" aria-pressed="true"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="tip">Chats <kbd data-key="list"></kbd></span></button>
   <button class="rb" id="memoryBtn" aria-label="My memory"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-6 6c0 2.2 1.2 3.6 2.2 4.7.6.7.8 1.3.8 2.3h6c0-1 .2-1.6.8-2.3 1-1.1 2.2-2.5 2.2-4.7a6 6 0 0 0-6-6zM9.5 20h5"/></svg><span class="badge" id="memCount"></span><span class="tip">My memory</span></button>
   <button class="rb" id="docsBtn" aria-label="My documents"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg><span class="badge" id="docsCount"></span><span class="tip">My documents</span></button>
-  <button class="rb" id="folderBtn" aria-label="Save chats to a folder"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="tip lbl">Save chats to a folder</span></button>
+  <button class="rb" id="folderBtn" aria-label="Save chats to a folder" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="tip lbl">Save chats to a folder</span></button>
   <span class="spacer"></span>
-  <button class="rb" id="layoutBtn" aria-label="Arrange panels"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg><span class="tip">Arrange panels</span></button>
+  <button class="rb" id="layoutBtn" aria-label="Arrange panels and shortcuts"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg><span class="tip">Panels and shortcuts</span></button>
   <button class="rb" id="themeBtn" aria-label="Themes"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/><circle cx="16" cy="10" r="1.2" fill="currentColor"/><path d="M12 21a2 2 0 0 1 0-4h1.5a2.5 2.5 0 0 0 0-5"/></svg><span class="tip">Themes</span></button>
   <div class="account">
     <div class="acct-menu" id="acctMenu" hidden>
       <button class="side-btn" id="guestChip"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Guest<small>Chats stay on this device</small></span></button>
       <div class="sep"></div>
       <button class="side-btn" id="themeBtn2"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18" fill="currentColor"/></svg>Themes</button>
-      <button class="side-btn" id="layoutBtn2"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>Arrange panels</button>
+      <button class="side-btn" id="layoutBtn2"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>Panels and shortcuts</button>
       <button class="side-btn" id="aboutBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About Compass</button>
       <button class="side-btn" id="signinBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>Sign in <span class="soon">Soon</span></button>
     </div>
@@ -334,7 +341,7 @@
   <aside class="pane list" id="side" aria-label="Chats">
     <div class="pane-head"><b>Chats</b><span class="kind" id="brandVer"></span>
       <button class="x" id="listClose" aria-label="Hide chats"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button></div>
-    <label class="chat-search"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="chatSearch" placeholder="Search" autocomplete="off" aria-label="Search chats"><kbd>Ctrl K</kbd></label>
+    <label class="chat-search"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="chatSearch" placeholder="Search" autocomplete="off" aria-label="Search chats"><kbd data-key="search"></kbd></label>
     <div class="history" id="history"></div>
     <div class="rz" data-pane="list" aria-hidden="true"></div>
   </aside>
@@ -399,15 +406,18 @@
 </dialog>
 
 <dialog id="layoutDlg">
-  <h3>Arrange panels</h3>
+  <h3>Arrange panels and shortcuts</h3>
   <p class="sub">Drag the panels into the order you like, or use the arrows. Drag the edge of a panel on the page to make it wider or narrower.</p>
   <div class="lay-list" id="layOrder"></div>
   <div class="label">Show</div>
   <label class="switch">Chat list<input type="checkbox" id="layList"></label>
   <label class="switch">Context panel<input type="checkbox" id="layCtx"></label>
   <label class="switch">Icon bar on the right side<input type="checkbox" id="layRail"></label>
-  <p class="keys"><kbd>Ctrl B</kbd> chat list · <kbd>Ctrl .</kbd> context panel · <kbd>Ctrl K</kbd> search chats · <kbd>Ctrl Shift O</kbd> new chat</p>
-  <div class="doc-actions"><button class="doc-add" id="layReset">Reset to default</button></div>
+  <div class="label">Keyboard shortcuts</div>
+  <p class="sub" style="margin:0 0 6px">Click Change, then press the keys you want. Press Esc to cancel or Backspace to remove a shortcut.</p>
+  <div id="keyList"></div>
+  <p class="doc-msg" id="keyMsg"></p>
+  <div class="doc-actions"><button class="doc-add" id="layReset">Reset panels</button><button class="doc-add" id="keyReset">Reset shortcuts</button></div>
   <form method="dialog"><button class="done">Done</button></form>
 </dialog>
 
@@ -1628,7 +1638,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
 };
-const SITE_VERSION = "3.4";
+const SITE_VERSION = "3.4.1";
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 
@@ -2003,7 +2013,8 @@ const fsStore = {
   async set(k, v) { const db = await this.db(); return new Promise(res => { const t = db.transaction("h", "readwrite"); t.objectStore("h").put(v, k); t.oncomplete = res; t.onerror = res; }); },
 };
 let rootDir = null;
-const FS_OK = "showDirectoryPicker" in window;
+const FOLDERS_ON = false;   // saving chats to a folder is switched off for now; it returns in a later phase
+const FS_OK = FOLDERS_ON && "showDirectoryPicker" in window;
 function safeName(t) { return String(t).replace(/[\\/:*?"<>|#%&{}$!'@+`=]/g, "").replace(/\s+/g, " ").trim().slice(0, 40) || "Chat"; }
 function chatFolderName(c) { if (!c.folder) { const d = new Date(c.id); c.folder = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${safeName(c.title)} ${String(c.id).slice(-4)}`; } return c.folder; }
 async function writeFile(dir, name, text) { const fh = await dir.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(text); await w.close(); }
@@ -2336,15 +2347,57 @@ document.querySelectorAll(".rz").forEach(h => h.addEventListener("pointerdown", 
 document.querySelectorAll(".rz").forEach(h => h.addEventListener("dblclick", () => {
   const p = h.dataset.pane; layout[p === "list" ? "wList" : "wCtx"] = LAYOUT_DEFAULT[p === "list" ? "wList" : "wCtx"]; applyLayout();
 }));
-// Keyboard shortcuts
+// Keyboard shortcuts: the user can change every one of them
+const KEY_ACTIONS = [
+  ["list", "Show or hide chat list", "Ctrl+B", () => togglePane("list")],
+  ["ctx", "Show or hide context panel", "Ctrl+.", () => togglePane("ctx")],
+  ["search", "Search chats", "Ctrl+K", () => { if (!layout.list && window.innerWidth > 820) togglePane("list", true); if (window.innerWidth <= 820) document.body.classList.add("side-open"); $("chatSearch").focus(); }],
+  ["newchat", "New chat", "Ctrl+Shift+O", () => $("newBtn").click()],
+  ["input", "Go to the message box", "Ctrl+/", () => input.focus()],
+  ["online", "Switch online or offline", "", () => $("onlineBtn").click()],
+  ["themes", "Open themes", "", () => $("themes").showModal()],
+  ["layout", "Open arrange panels", "", () => $("layoutDlg").showModal()],
+];
+const RESERVED = new Set(["Ctrl+T", "Ctrl+W", "Ctrl+N", "Ctrl+Shift+N", "Ctrl+Shift+T", "Ctrl+Shift+W", "Ctrl+Tab", "Ctrl+L", "Ctrl+R", "Ctrl+F4", "Alt+F4", "Ctrl+Q"]);
+let keys = Object.assign(Object.fromEntries(KEY_ACTIONS.map(a => [a[0], a[2]])), store.get("keys", {}));
+let keyWait = null;
+function comboOf(e) {
+  const k = e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  if (["Control", "Shift", "Alt", "Meta"].includes(k)) return "";
+  return [(e.ctrlKey || e.metaKey) && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", k].filter(Boolean).join("+");
+}
+function showKeys() {
+  document.querySelectorAll("kbd[data-key]").forEach(k => k.textContent = (keys[k.dataset.key] || "").replace(/\+/g, " "));
+  $("keyList").innerHTML = "";
+  for (const [id, label] of KEY_ACTIONS) {
+    const row = document.createElement("div"); row.className = "keyrow";
+    row.innerHTML = `<span>${label}</span><kbd>${(keys[id] || "").replace(/\+/g, " ")}</kbd><button>${keyWait === id ? "Press keys…" : "Change"}</button>`;
+    const btn = row.querySelector("button"); if (keyWait === id) btn.classList.add("wait");
+    btn.onclick = () => { keyWait = keyWait === id ? null : id; $("keyMsg").textContent = ""; showKeys(); };
+    $("keyList").appendChild(row);
+  }
+  store.set("keys", keys);
+}
 document.addEventListener("keydown", (e) => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-  const k = e.key.toLowerCase();
-  if (k === "b" && !e.shiftKey) { e.preventDefault(); togglePane("list"); }
-  else if (k === "." && !e.shiftKey) { e.preventDefault(); togglePane("ctx"); }
-  else if (k === "k" && !e.shiftKey) { e.preventDefault(); if (!layout.list && window.innerWidth > 820) togglePane("list", true); if (window.innerWidth <= 820) document.body.classList.add("side-open"); $("chatSearch").focus(); }
-  else if (k === "o" && e.shiftKey) { e.preventDefault(); $("newBtn").click(); }
-});
+  if (keyWait) {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); keyWait = null; showKeys(); return; }
+    if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); keys[keyWait] = ""; keyWait = null; showKeys(); return; }
+    const c = comboOf(e); if (!c) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!/^(Ctrl|Alt)\+/.test(c) && !/^F\d+$/.test(c)) { $("keyMsg").textContent = "Use Ctrl or Alt with a key (for example Ctrl+J), so typing in chats isn't affected."; return; }
+    if (RESERVED.has(c)) { $("keyMsg").textContent = `${c.replace(/\+/g, " ")} is kept by the browser. Please pick another.`; return; }
+    const clash = Object.keys(keys).find(k => k !== keyWait && keys[k] === c);
+    if (clash) { keys[clash] = ""; $("keyMsg").textContent = `${c.replace(/\+/g, " ")} was used by "${KEY_ACTIONS.find(a => a[0] === clash)[1]}". That one is now not set.`; }
+    else $("keyMsg").textContent = "";
+    keys[keyWait] = c; keyWait = null; showKeys(); return;
+  }
+  const c = comboOf(e); if (!c || !(e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(c))) return;
+  const act = KEY_ACTIONS.find(a => keys[a[0]] && keys[a[0]] === c);
+  if (act) { e.preventDefault(); act[3](); }
+}, true);
+$("keyReset").onclick = () => { keys = Object.fromEntries(KEY_ACTIONS.map(a => [a[0], a[2]])); keyWait = null; $("keyMsg").textContent = ""; showKeys(); };
+$("layoutDlg").addEventListener("close", () => { keyWait = null; showKeys(); });
+showKeys();
 applyLayout();
 
 /* ---------- Context panel: sources of the latest answer, memory, this chat ---------- */
