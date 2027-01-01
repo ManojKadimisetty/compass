@@ -1,0 +1,31 @@
+{
+  "compass_plugin": 1,
+  "name": "Real estate terms (India)",
+  "version": "1.0",
+  "author": "Compass",
+  "description": "Common flat-buying words explained simply",
+  "glossary": {
+    "Carpet area": "The usable floor area inside the walls of a flat, not counting the outer walls, balcony or shared areas. Under RERA, builders must quote prices on carpet area.",
+    "Built-up area": "Carpet area plus the thickness of the walls and the balcony, usually about 10–15% more than carpet area.",
+    "Super built-up area": "Built-up area plus your share of common areas such as lobbies, lifts, stairs and the clubhouse. Often 25–35% more than carpet area.",
+    "UDS": "Undivided share of land: your share of the land the building stands on. It stays yours even if the building is rebuilt.",
+    "RERA": "The Real Estate (Regulation and Development) Act, 2016. Projects must be registered with the state RERA, which checks timelines and money use and handles complaints.",
+    "OC": "Occupancy certificate: the local authority's approval that a building is complete and safe to live in. Don't move in or register without it.",
+    "CC": "Completion certificate: confirms the building was built as per the approved plan.",
+    "Agreement of sale": "The contract between buyer and builder before registration, listing the flat, price, payment plan and delivery date.",
+    "Sale deed": "The registered document that transfers ownership of the property to the buyer.",
+    "Encumbrance certificate": "EC: a record showing whether the property has any loans or legal claims on it.",
+    "BHK": "Bedroom, hall, kitchen. A 2 BHK has two bedrooms, a hall and a kitchen.",
+    "Possession": "The date you get the keys and can move in.",
+    "Stamp duty": "A state tax paid when the sale deed is registered, usually a percentage of the property value.",
+    "Khata": "The municipal record of a property in the owner's name, used for property tax (mainly in Karnataka).",
+    "Floating charge": "A loan on the builder's project that may still cover your flat; ask for a no-objection letter from the builder's bank."
+  },
+  "facts": [
+    ["difference between carpet area and super built.?up", "Carpet area is the usable space inside your walls. Super built-up adds the walls, balcony and your share of common areas like lifts and lobbies, so it's often 25–35% bigger. RERA requires prices to be quoted on carpet area."],
+    ["documents (to check|needed|required) (before|for) buying a flat", "Before buying a flat, check: the RERA registration, the title deed and link documents, the encumbrance certificate, approved building plan, commencement certificate, and later the occupancy certificate. A property lawyer can check these for you."]
+  ],
+  "agents": [
+    { "name": "Flat check", "input": "Term to explain", "steps": ["what is carpet area", "what is UDS", "what is {input}"] }
+  ]
+}
