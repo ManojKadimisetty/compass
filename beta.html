@@ -104,7 +104,8 @@
   .rz { position: absolute; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 5; }
   .rz::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background .15s; }
   .rz:hover::after, .rz.drag::after { background: var(--accent); }
-  .edge-r > .rz { right: -4px; } .edge-l > .rz { left: -4px; }
+  .edge-r > .rz { right: 0; } .edge-l > .rz { left: 0; }
+  .ctx, .list { overflow-x: hidden; }
   body.resizing { cursor: col-resize; user-select: none; }
   .pane-head { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 6px 6px; }
   .pane-head b { font-weight: 600; font-size: 1.02em; }
@@ -118,7 +119,7 @@
   .chat-search { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line-2); color: var(--dim); }
   .chat-search:focus-within { border-color: var(--line); }
   .chat-search input { border: 0; background: none; outline: none; color: var(--text); font: inherit; font-size: .92em; width: 100%; }
-  .chat-search kbd { font-family: "Geist Mono", ui-monospace, monospace; font-size: .7em; color: var(--dim); }
+  .chat-search kbd { white-space: nowrap; font-family: "Geist Mono", ui-monospace, monospace; font-size: .7em; color: var(--dim); }
   .history { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; margin: 0 -4px; padding: 0 4px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
   .history:hover { scrollbar-color: var(--line) transparent; }
   .grp { font-size: .76em; color: var(--dim); padding: 14px 10px 5px; }
@@ -193,7 +194,7 @@
   footer { padding: 10px 28px 14px; }
   .composer { max-width: 760px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px 10px 16px; }
   .composer:focus-within { border-color: var(--muted); }
-  textarea { width: 100%; resize: none; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 1.02em; max-height: 180px; padding: 2px 0; display: block; }
+  textarea { width: 100%; resize: none; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 1.02em; max-height: 180px; padding: 2px 0; display: block; overflow-y: hidden; }
   textarea::placeholder { color: var(--dim); }
   .c-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
   .mic { width: 32px; height: 32px; border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 8px; display: grid; place-items: center; }
@@ -1835,6 +1836,7 @@ worker.onmessage = (e) => {
       addExtras(rec);
       if (pendingSafety) addNote(pendingSafety.note, false);
       current.msgs.push(rec); current.updated = Date.now(); store.set("chats", chats); saveChatFile(current);
+      if (typeof renderContext === "function") renderContext();
       pendingSafety = null;
       busy = false; bubble = null; updateSend(); input.focus();
       if (prefs.voice === "on" && !d.stopped) speak(text);
@@ -1845,7 +1847,7 @@ function updateSend() {
   send.classList.toggle("stop", busy); send.innerHTML = busy ? '<svg width="12" height="12" viewBox="0 0 12 12"><rect width="12" height="12" rx="2" fill="currentColor"/></svg>' : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>'; send.setAttribute("aria-label", busy ? "Stop" : "Send");
   send.disabled = busy ? false : (!ready || !input.value.trim());
 }
-function autosize() { input.style.height = "auto"; input.style.height = Math.min(180, input.scrollHeight) + "px"; }
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(180, input.scrollHeight) + "px"; input.style.overflowY = input.scrollHeight > 180 ? "auto" : "hidden"; }
 input.addEventListener("input", () => { autosize(); updateSend(); });
 input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input.value); } });
 send.onclick = () => { if (busy) worker.postMessage({ type: "stop" }); else ask(input.value); };
