@@ -3627,7 +3627,9 @@ async function stillInOffice(list, officeId) {
   }
   return keep.sort((a, b) => (b.since || "").localeCompare(a.since || ""));
 }
-async function wdLabels(ids) { if (!ids.length) return {}; const e = await getJson(WD + "action=wbgetentities&props=labels|descriptions&languages=en&ids=" + ids.slice(0, 20).join("|")); const out = {}; for (const [k, v] of Object.entries(e.entities || {})) out[k] = { name: v.labels && v.labels.en && v.labels.en.value, desc: v.descriptions && v.descriptions.en && v.descriptions.en.value }; return out; }
+// Wikidata keeps many names under "mul" (the same in every language) instead of "en", so both are asked for
+const wdName = v => v && v.labels && ((v.labels.en || v.labels.mul || {}).value);
+async function wdLabels(ids) { if (!ids.length) return {}; const e = await getJson(WD + "action=wbgetentities&props=labels|descriptions&languages=en|mul&ids=" + ids.slice(0, 20).join("|")); const out = {}; for (const [k, v] of Object.entries(e.entities || {})) out[k] = { name: wdName(v), desc: v.descriptions && v.descriptions.en && v.descriptions.en.value }; return out; }
 async function officeHolder(ask) {
   const { role, place } = ask;
   const title = role.replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/^Ceo$/, "CEO").replace(/^Md$/, "MD").replace(/^Rbi /, "RBI ") + " of " + place.replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bOf\b/g, "of").replace(/\bAnd\b/g, "and");
@@ -3640,8 +3642,7 @@ async function officeHolder(ask) {
       if (norm(it.label) !== norm(title) && !(it.aliases || []).some(a => norm(a) === norm(title)) && norm(it.match && it.match.text) !== norm(title)) continue;
       const c = await getJson(WD + "action=wbgetclaims&property=P1308&entity=" + it.id);
       holders = await stillInOffice(currentHolders(c.claims && c.claims.P1308), it.id);
-      officeLabel = it.label; officeId = it.id;
-      if (holders.length) break;
+      if (holders.length) { officeLabel = it.label; officeId = it.id; break; }
     }
     if (officeId) break;
   }
@@ -3712,10 +3713,10 @@ function personAsk(q) {
 async function personFact(ask) {
   const found = await getJson(WD + "action=wbsearchentities&language=en&type=item&limit=5&search=" + encodeURIComponent(ask.name));
   for (const it of (found.search || []).slice(0, 4)) {
-    const e = await getJson(WD + "action=wbgetentities&props=claims|labels&languages=en&ids=" + it.id);
+    const e = await getJson(WD + "action=wbgetentities&props=claims|labels&languages=en|mul&ids=" + it.id);
     const c = e.entities[it.id].claims || {};
     if (!(c.P31 || []).some(x => x.mainsnak.datavalue && x.mainsnak.datavalue.value.id === "Q5")) continue;   // people only
-    const name = e.entities[it.id].labels.en ? e.entities[it.id].labels.en.value : it.label;
+    const name = wdName(e.entities[it.id]) || it.label;
     const t = k => c[k] && c[k][0].mainsnak.datavalue ? c[k][0].mainsnak.datavalue.value.time : "";
     const born = t("P569"), died = t("P570");
     const src = [{ label: name + " · Wikidata", url: "https://www.wikidata.org/wiki/" + it.id }];
