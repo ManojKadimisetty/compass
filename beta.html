@@ -2348,7 +2348,7 @@ function ask(q) {
   if (live && (prefs.online || live.office)) {
     if (!prefs.online) return replyLocal("Who holds a post changes over time, so I need to check online for that. Tap Offline at the top to switch to Online, then ask again. Only your search words are sent; your chats and memory stay on this device.", "📴 Offline");
     const office = live.office && !live.film && !live.winner ? live.office : null;
-    const fallback = () => office ? replyLocal(`I couldn't find who is the ${office.role} of ${office.place} right now. Wikidata doesn't list a current holder for that, and I'd rather not guess, because I'm a small model and my own guess could be out of date. Try the full name of the organisation, for example "CEO of Tata Motors Limited".`, "🌐 Online") : toModel();
+    const fallback = () => live.winner && !office ? replyLocal(`I couldn't find the winner of that ${live.winner.ev[2]}${live.winner.year ? " " + live.winner.year : ""} yet. If it finished only recently, the records may not be updated; a sports news site will have it.`, "🌐 Online") : office ? replyLocal(`I couldn't find who is the ${office.role} of ${office.place} right now. Wikidata doesn't list a current holder for that, and I'd rather not guess, because I'm a small model and my own guess could be out of date. Try the full name of the organisation, for example "CEO of Tata Motors Limited".`, "🌐 Online") : toModel();
     setBubble("Looking this up…", true);
     liveLookup(live).then(r => r ? replyLocal(r.text, r.kind, r.sources) : fallback()).catch(fallback);
     return;
@@ -3742,6 +3742,9 @@ function rewriteFollow(q) {
   let m = s.match(/^(?:and|what about|how about|same for|and for|what of)\s+(?:the\s+)?(.+)$/i);
   if (m && m[1].split(/\s+/).length <= 4 && !/^(who|what|when|where|why|how|is|are|do|does)\b/i.test(m[1])) {
     const p = t.q.trim().replace(/[?!.]+$/, "");
+    // the last question was about a film, a post or a person: swap that subject ("who directed RRR" + "what about Eega")
+    const subj = (typeof filmAsk === "function" && filmAsk(p) || {}).name || (typeof personAsk === "function" && personAsk(p) || {}).name;
+    if (subj && p.includes(subj)) return p.replace(subj, m[1]);
     const mm = p.match(/^(.*\b(?:of|in|for|from|about|is|are)\s+(?:the\s+)?)(.+)$/i);
     if (mm) return mm[1] + m[1];
   }
@@ -3833,19 +3836,27 @@ async function wdEntities(ids, props = "claims|labels|descriptions") {
 }
 const claimIds = (c, p) => (c[p] || []).filter(x => x.mainsnak && x.mainsnak.datavalue && x.rank !== "deprecated").map(x => x.mainsnak.datavalue.value.id);
 async function findFilm(name) {
-  let year = (name.match(/\b(19\d\d|20\d\d)\b/) || [])[1];
+  const year = (name.match(/\b(19\d\d|20\d\d)\b/) || [])[1];
   const clean = name.replace(/\(?\b(19\d\d|20\d\d)\b\)?/, "").trim();
-  const found = await getJson(WD + "action=wbsearchentities&language=en&type=item&limit=10&search=" + encodeURIComponent(clean));
-  const ids = (found.search || []).map(x => x.id);
-  const ents = await wdEntities(ids, "claims|labels|descriptions");
-  let best = null;
+  // Wikidata's full-text search, limited to films (and then TV series), finds "Devara: Part 1" from "Devara"
+  let ids = [];
+  for (const type of ["Q11424", "Q5398426"]) {
+    const s = await getJson(WD + "action=query&list=search&srlimit=6&srsearch=" + encodeURIComponent(clean + " haswbstatement:P31=" + type));
+    ids = (s.query && s.query.search || []).map(x => x.title);
+    if (ids.length) break;
+  }
+  if (!ids.length) return null;
+  const ents = await wdEntities(ids, "claims|labels|descriptions|sitelinks");
+  const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  let best = null, bs = -1;
   for (const id of ids) {
     const v = ents[id]; if (!v) continue;
     const c = v.claims || {};
-    if (!claimIds(c, "P31").some(t => FILM_TYPES.has(t))) continue;
     const rel = c.P577 && c.P577[0].mainsnak.datavalue ? c.P577[0].mainsnak.datavalue.value.time.slice(1, 5) : "";
-    if (year && rel !== year) { if (!best) best = { id, v }; continue; }
-    return { id, v };
+    const label = norm(wdName(v));
+    // Compass is mostly used in India: Indian films first, then the better-known film, then the exact title
+    const score = (year && rel === year ? 1000 : 0) + (claimIds(c, "P495").includes("Q668") ? 15 : 0) + Object.keys(v.sitelinks || {}).length + (label === norm(clean) ? 6 : label.startsWith(norm(clean)) ? 3 : 0);
+    if (score > bs) { bs = score; best = { id, v }; }
   }
   return best;
 }
@@ -3866,11 +3877,12 @@ async function filmFact(ask) {
   const people = async (p, n) => { const ids = claimIds(c, p).slice(0, n); const l = await wdLabels(ids); return ids.map(i => l[i] && l[i].name).filter(Boolean); };
   const list = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
   const out = (text) => ({ text: text + "\nFrom Wikidata, which film fans and editors keep up to date.", sources: src });
-  if (ask.what === "director") { const d = await people("P57", 3); return d.length ? out(`${t} was directed by ${list(d)}.`) : null; }
-  if (ask.what === "music") { const d = await people("P86", 3); return d.length ? out(`The music for ${t} is by ${list(d)}.`) : null; }
-  if (ask.what === "producer") { const d = await people("P162", 4); return d.length ? out(`${t} was produced by ${list(d)}.`) : null; }
-  if (ask.what === "writer") { const d = await people("P58", 4); return d.length ? out(`${t} was written by ${list(d)}.`) : null; }
-  if (ask.what === "cast") { const d = await people("P161", 8); return d.length ? out(`${t} stars ${list(d)}${claimIds(c, "P161").length > 8 ? ", and others" : ""}.`) : null; }
+  const missing = w => out(`I found ${t}, but Wikidata doesn't list its ${w} yet, so I'd rather not guess.`);
+  if (ask.what === "director") { const d = await people("P57", 3); return d.length ? out(`${t} was directed by ${list(d)}.`) : missing("director"); }
+  if (ask.what === "music") { const d = await people("P86", 3); return d.length ? out(`The music for ${t} is by ${list(d)}.`) : missing("music director"); }
+  if (ask.what === "producer") { const d = await people("P162", 4); return d.length ? out(`${t} was produced by ${list(d)}.`) : missing("producer"); }
+  if (ask.what === "writer") { const d = await people("P58", 4); return d.length ? out(`${t} was written by ${list(d)}.`) : missing("writer"); }
+  if (ask.what === "cast") { const d = await people("P161", 8); return d.length ? out(`${t} stars ${list(d)}${claimIds(c, "P161").length > 8 ? ", and others" : ""}.`) : missing("cast"); }
   if (ask.what === "release") {
     if (!relTime) return null;
     const future = new Date(relTime.slice(1, 11)) > new Date();
@@ -3916,6 +3928,8 @@ function winnerAsk(q) {
   if (!/^(?:who|which (?:team|country|player|club))\s+(?:won|is the winner of|are the winners of|was the winner of|lifted|is the champion of|are the champions of)\b|\bwinners? of\b|\bchampions? of\b|\bwho won\b/i.test(s)) return null;
   const ev = EVENTS.find(([re]) => re.test(s)); if (!ev) return null;
   const y = +((s.match(/\b(19[5-9]\d|20[0-4]\d)\b/) || [])[1] || 0);
+  // past IPL and World Cup winners are kept on the device, complete and checked, so only newer ones are looked up
+  if (y && y <= 2025 && /^(IPL|T20 World Cup|FIFA World Cup|Cricket World Cup|Champions Trophy|World Cup)$/.test(ev[2])) return null;
   return { ev, year: y || null, latest: !y };
 }
 async function winnerFact(ask) {
@@ -3930,14 +3944,23 @@ async function winnerFact(ask) {
       const it = (found.search || []).find(x => norm(x.label) === norm(label) || norm(x.match && x.match.text) === norm(label)); if (!it) continue;
       const ents = await wdEntities([it.id], "claims");
       const c = ents[it.id] && ents[it.id].claims || {};
-      const win = claimIds(c, "P1346"); if (!win.length) continue;
+      const win = claimIds(c, "P1346");
+      if (!win.length) {
+        try {
+          const sm = await getJson("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(it.label.replace(/ /g, "_")));
+          const sent = String(sm.extract || "").split(/(?<=\.)\s+/).find(x => /\b(won|defeated|beat|champions?|title)\b/i.test(x) && !/\bwill\b|\bscheduled\b|\bupcoming\b/i.test(x));
+          if (sent) out.push({ label: it.label, sentence: sent, id: it.id, wp: sm.content_urls && sm.content_urls.desktop.page });
+        } catch (e) {}
+        continue;
+      }
       const l = await wdLabels(win.slice(0, 3));
-      const who = win.slice(0, 2).map(i => l[i] && l[i].name).filter(Boolean);
+      const who = win.slice(0, 2).map(i => l[i] && l[i].name).filter(Boolean).map(n => n.replace(/\s+(men's |women's )?(national )?(association )?(football|cricket|hockey|kabaddi) team$/i, "").replace(/\s+national team$/i, ""));
       if (who.length) out.push({ label: it.label, who, id: it.id });
     }
     if (out.length) {
-      const text = out.length === 1 ? `${out[0].who.join(" and ")} won the ${out[0].label}.` : out.map(o => `• ${o.label}: ${o.who.join(" and ")}`).join("\n");
-      return { text: (out.length > 1 ? `Winners for ${y}:\n` : "") + text + (ask.latest ? `\n(That's the most recent ${name} I could find with a winner. Ask with a year for a different one.)` : "") + "\nFrom Wikidata.", sources: out.map(o => ({ label: o.label + " · Wikidata", url: "https://www.wikidata.org/wiki/" + o.id })) };
+      const one = o => o.sentence ? o.sentence : `${o.who.join(" and ")} won the ${o.label}.`;
+      const text = out.length === 1 ? one(out[0]) : out.map(o => `• ${o.label}: ${o.sentence || o.who.join(" and ")}`).join("\n");
+      return { text: (out.length > 1 ? `Winners for ${y}:\n` : "") + text + (ask.latest ? `\n(That's the most recent ${name} I could find with a winner. Ask with a year for a different one.)` : "") + (out.some(o => o.sentence) ? "\nFrom Wikipedia and Wikidata." : "\nFrom Wikidata."), sources: out.map(o => o.wp ? { label: o.label + " · Wikipedia", url: o.wp } : { label: o.label + " · Wikidata", url: "https://www.wikidata.org/wiki/" + o.id }) };
     }
   }
   return null;
