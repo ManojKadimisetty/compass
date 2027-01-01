@@ -2067,7 +2067,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
 };
-const SITE_VERSION = "3.6";
+const SITE_VERSION = "3.7";
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 
@@ -2232,6 +2232,19 @@ function ask(q) {
     busy = false; bubble = null; pendingSafety = null; updateSend(); return;
   }
   stopSpeaking();
+  // Compass Desktop: browser agent and co-work steps, worked out from the user's words
+  if (typeof isAgentAsk === "function" && isAgentAsk(q)) {
+    setBubble("Working on it…", true);
+    agentAnswer(q).then(r => r ? replyLocal(r.text, r.kind, r.sources) : replyLocal("I couldn't work out that step. Say \"browser help\" or \"folder help\" to see what I can do.", "🌐 Browser agent"))
+      .catch(err => replyLocal("That didn't work: " + (err && err.message || err), "🌐 Browser agent"));
+    return;
+  }
+  // "I asked the name", "that's wrong": a complaint about the last answer, not a new question
+  if (typeof COMPLAINT_RE !== "undefined" && COMPLAINT_RE.test(q)) {
+    const pq = previousQuestion();
+    if (pq && officeAsk(pq)) q = pq;
+    else return replyLocal(pq ? `Sorry, I answered the wrong thing there. You asked: "${pq}". I'm a small model and I matched the wrong article. Could you ask it another way, with a bit more detail? For facts that change, like who holds a post, keep Online switched on.` : "Sorry about that. Could you ask your question again with a bit more detail?", "🧭 Compass");
+  }
   // Whole memory: forget on request, learn facts the user states, answer from what they taught
   const prevAnswered = current.msgs.length > 1;
   let fm = q.match(/^(?:please\s+)?forget (?:that |about )?(.{3,})$/i);
@@ -2241,6 +2254,14 @@ function ask(q) {
   const fromMem = memoryAnswer(q);
   if (fromMem) return replyLocal(fromMem, "🧠 From your memory");
   const toModel = () => worker.postMessage({ type: "ask", q, hist: historyFor(current) });
+  // Who holds a post right now: looked up live, because it changes over time
+  const office = typeof officeAsk === "function" ? officeAsk(q) : null;
+  if (office) {
+    if (!prefs.online) return replyLocal("Who holds a post changes over time, so I need to check online for that. Tap Offline at the top to switch to Online, then ask again. Only your search words are sent; your chats and memory stay on this device.", "📴 Offline");
+    setBubble("Checking who holds this post now…", true);
+    officeHolder(office).then(r => r ? replyLocal(r.text, "🌐 Online · Wikidata", r.sources) : toModel()).catch(toModel);
+    return;
+  }
   const LOCAL_FIRST = /\b(time|date|day|year|month|timezone|time ?zone|distance|how far|km|kms|miles|where am i|my location|mean|meaning|stand for)\b/i.test(q) && !/\b(news|headlines?|score|who won|match|election|price|rate|weather)\b/i.test(q);
   if (prefs.online && ONLINE_RE.test(q) && !LOCAL_FIRST) {
     setBubble("Looking this up online…", true);
@@ -3335,6 +3356,245 @@ vd().addEventListener("close", () => { vb().innerHTML = ""; });
 vaultBadge();
 
 $("vaultBtn").onclick = () => openVault();
+
+/* ---------- Compass Desktop: browser agent and co-work (website v3.7) ----------
+   Only in the desktop app. You ask in plain words ("open youtube and search for lofi music", "summarise this page",
+   "click 3", "list files", "summarise notes.txt"); Compass does it in the Compass Browser window or in the folder you chose.
+   Each step is worked out by code from your words, and anything that buys, sends or deletes asks you first. */
+const TAURI = window.__TAURI__;
+const AGENT_ON = IS_DESKTOP && !!(TAURI && TAURI.core);
+const SITES = { youtube: "https://www.youtube.com", google: "https://www.google.com", gmail: "https://mail.google.com", wikipedia: "https://en.wikipedia.org",
+  amazon: "https://www.amazon.in", flipkart: "https://www.flipkart.com", linkedin: "https://www.linkedin.com", github: "https://github.com", kaggle: "https://www.kaggle.com",
+  instagram: "https://www.instagram.com", facebook: "https://www.facebook.com", twitter: "https://x.com", x: "https://x.com", whatsapp: "https://web.whatsapp.com", maps: "https://www.google.com/maps",
+  "google maps": "https://www.google.com/maps", irctc: "https://www.irctc.co.in", zomato: "https://www.zomato.com", swiggy: "https://www.swiggy.com", netflix: "https://www.netflix.com",
+  "stack overflow": "https://stackoverflow.com", stackoverflow: "https://stackoverflow.com", reddit: "https://www.reddit.com", compass: "https://manojkadimisetty.github.io/compass/" };
+const SEARCH = { google: q => "https://www.google.com/search?q=" + encodeURIComponent(q), youtube: q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q),
+  wikipedia: q => "https://en.wikipedia.org/w/index.php?search=" + encodeURIComponent(q), amazon: q => "https://www.amazon.in/s?k=" + encodeURIComponent(q),
+  flipkart: q => "https://www.flipkart.com/search?q=" + encodeURIComponent(q), github: q => "https://github.com/search?q=" + encodeURIComponent(q),
+  maps: q => "https://www.google.com/maps/search/" + encodeURIComponent(q), "google maps": q => "https://www.google.com/maps/search/" + encodeURIComponent(q),
+  kaggle: q => "https://www.kaggle.com/search?q=" + encodeURIComponent(q), reddit: q => "https://www.reddit.com/search/?q=" + encodeURIComponent(q), linkedin: q => "https://www.linkedin.com/search/results/all/?keywords=" + encodeURIComponent(q) };
+function toUrl(s) {
+  s = s.trim().replace(/^(the )?(website|site|page) /i, "").replace(/\.$/, "");
+  const k = s.toLowerCase().replace(/\.com$|\.in$/, "");
+  if (SITES[k]) return SITES[k];
+  if (/^https?:\/\//i.test(s)) return s;
+  if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(s)) return "https://" + s;
+  return null;
+}
+const pending = new Map();
+let agentSeq = 0, agentOpen = false, folderName = null, confirmClick = null;
+if (AGENT_ON) {
+  TAURI.event.listen("agent-result", (e) => { const { id, data } = e.payload || {}; const p = pending.get(id); if (p) { pending.delete(id); let d; try { d = JSON.parse(data); } catch { d = { error: "Bad reply from the page" }; } p(d); } });
+  TAURI.core.invoke("cowork_folder").then(f => { folderName = f; }).catch(() => {});
+}
+const inv = (cmd, args) => TAURI.core.invoke(cmd, args);
+function agentRun(action, args = {}, ms = 12000) {
+  const id = "a" + (++agentSeq) + "-" + Date.now();
+  return new Promise((res) => {
+    const t = setTimeout(() => { pending.delete(id); res({ error: "The page didn't answer. It may still be loading, or it blocks helpers. Try again in a moment." }); }, ms);
+    pending.set(id, d => { clearTimeout(t); res(d); });
+    inv("agent_run", { id, action, args: JSON.stringify(args) }).catch(err => { clearTimeout(t); pending.delete(id); res({ error: String(err) }); });
+  });
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// short summary picked from the text itself: the sentences that share the most important words
+function summarise(text, n = 5) {
+  const sents = (text.replace(/\s+/g, " ").match(/[^.!?]{25,400}[.!?]/g) || []).slice(0, 400);
+  if (sents.length <= n) return sents.join(" ").trim() || text.slice(0, 600);
+  const freq = new Map(); for (const w of kTokens(text)) if (w.length > 3) freq.set(w, (freq.get(w) || 0) + 1);
+  const scored = sents.map((s, i) => { const ws = kTokens(s); return { s: s.trim(), i, v: ws.reduce((a, w) => a + (freq.get(w) || 0), 0) / Math.sqrt(ws.length + 1) + (i < 3 ? 2 : 0) }; });
+  return scored.sort((a, b) => b.v - a.v).slice(0, n).sort((a, b) => a.i - b.i).map(x => "• " + x.s).join("\n");
+}
+const OPEN_RE = /^(?:please\s+)?(?:open|go to|visit|launch|browse to)\s+(.+?)(?:\s+and\s+search(?:\s+for)?\s+.+)?$/i;
+const SEARCH_RE = /^(?:please\s+)?(?:search\s+(?:on\s+)?[a-z ]+?\s+for\s+.+|search(?:\s+for)?\s+.+?\s+on\s+[a-z ]+|google\s+for\s+.+|search the web for\s+.+)$/i;
+const PAGE_RE = /^(?:please\s+)?(?:click|press|tap)\s+\S|^(?:type|enter|fill(?: in)?)\s+.+|^scroll\b|^(?:go )?back$|^close (?:the )?browser$|^(?:read|summari[sz]e) (?:this|the) page$|^what(?:'s| is) on (?:this|the) page$|^what can i click$|^(?:list|show)(?: me)? (?:the )?(?:links|buttons)$|^find .+ on (?:this|the) page$/i;
+const COWORK_RE = /^(?:please\s+)?(?:open|choose|pick|select|change) (?:a |my |the )?folder\b|^(?:list|show)(?: me)? (?:the |my )?files\b|^(?:read|open|show) (?:the )?file\b|^summari[sz]e (?:the )?file\b|^summari[sz]e .+\.(txt|md|csv|json|html?|log)$|^read .+\.(txt|md|csv|json|html?|log)$|^(?:search|find) .+ in (?:my |the )?(?:files|folder)$|^search (?:my |the )?(?:files|folder) for\b|^(?:create|make|write) (?:a )?(?:file|note)\b|^save (?:this|that|the answer|your answer) (?:as|to)\b|^(?:forget|close) (?:the )?folder\b|^folder help$|^overwrite$/i;
+function isAgentAsk(q) {
+  if (!AGENT_ON) return false;
+  const s = q.trim().replace(/[.!]+$/, "");
+  if (COWORK_RE.test(s) || /^(browser|agent) help$/i.test(s)) return true;
+  if (confirmClick && /^(yes|no|cancel)$/i.test(s)) return true;
+  if (SEARCH_RE.test(s)) return true;
+  const o = s.match(OPEN_RE); if (o && toUrl(o[1])) return true;
+  return agentOpen && PAGE_RE.test(s);
+}
+async function agentAnswer(q) {
+  const s = q.trim().replace(/[.!]+$/, ""), low = s.toLowerCase();
+  // --- co-work: the chosen folder ---
+  if (COWORK_RE.test(s) || /^folder help$/i.test(s)) return coworkAnswer(s, low);
+  // --- confirmations for risky clicks ---
+  if (confirmClick && /^(yes|no|cancel)$/i.test(low)) {
+    const c = confirmClick; confirmClick = null;
+    if (low !== "yes") return { text: "Okay, I didn't click it.", kind: "🌐 Browser agent" };
+    const r = await agentRun("click", c); return { text: r.error || `Clicked "${r.clicked}".`, kind: "🌐 Browser agent" };
+  }
+  if (/^(browser|agent) help$/.test(low)) return { text: "I can work in the Compass Browser window for you. Try:\n• open youtube (or any website)\n• search google for cheap flights to goa, or search lofi music on youtube\n• what's on this page / summarise this page\n• what can I click, then click 3 or click Sign in\n• type hyderabad in search and press enter\n• scroll down, go back, find price on this page, close browser\nI never type passwords, PINs or OTPs, and I ask before anything that buys, sends or deletes.", kind: "🌐 Browser agent" };
+  let m;
+  // open a site, optionally searching it: "open youtube and search for lofi", "search lofi on youtube", "google cheap flights"
+  if ((m = s.match(/^(?:open|go to|visit|launch)\s+(.+?)\s+and\s+search(?:\s+for)?\s+(.+)$/i)) || (m = s.match(/^search\s+(?:on\s+)?([a-z ]+?)\s+for\s+(.+)$/i)) || (m = s.match(/^search(?:\s+for)?\s+(.+?)\s+on\s+([a-z ]+)$/i))) {
+    let site = m[1].toLowerCase().trim(), term = m[2]; if (!SEARCH[site] && SEARCH[m[2].toLowerCase().trim()]) { site = m[2].toLowerCase().trim(); term = m[1]; }
+    if (!SEARCH[site]) return { text: `I know how to search ${Object.keys(SEARCH).filter(k => !k.includes(" ")).join(", ")}. Try "search google for ${term}".`, kind: "🌐 Browser agent" };
+    await inv("agent_open", { url: SEARCH[site](term) }); agentOpen = true;
+    return { text: `Opened ${site.charAt(0).toUpperCase() + site.slice(1)} results for "${term}" in the Compass Browser. Say "what's on this page" or "what can I click" next.`, kind: "🌐 Browser agent" };
+  }
+  if ((m = s.match(/^(?:google for|search the web for)\s+(.+)$/i))) {
+    await inv("agent_open", { url: SEARCH.google(m[1]) }); agentOpen = true;
+    return { text: `Searching Google for "${m[1]}" in the Compass Browser.`, kind: "🌐 Browser agent" };
+  }
+  if ((m = s.match(/^(?:open|go to|visit|launch|browse to)\s+(.+)$/i))) {
+    const url = toUrl(m[1]);
+    if (!url) return { text: `I couldn't tell which website "${m[1]}" is. Give me its address, like "open example.com".`, kind: "🌐 Browser agent" };
+    await inv("agent_open", { url }); agentOpen = true;
+    return { text: `Opened ${url.replace(/^https?:\/\/(www\.)?/, "")} in the Compass Browser. Sign in there yourself if the site asks; I don't type passwords.`, kind: "🌐 Browser agent" };
+  }
+  if (/^close (the )?browser$/.test(low)) { await inv("agent_close"); agentOpen = false; return { text: "Closed the Compass Browser.", kind: "🌐 Browser agent" }; }
+  if (/^(go )?back$/.test(low)) { await inv("agent_back"); return { text: "Went back a page.", kind: "🌐 Browser agent" }; }
+  if ((m = low.match(/^scroll\s*(down|up|to (?:the )?top|to (?:the )?bottom)?/))) { const d = (m[1] || "down").replace(/to (the )?/, ""); const r = await agentRun("scroll", { dir: d }); return { text: r.error || `Scrolled ${d}.`, kind: "🌐 Browser agent" }; }
+  if (/^(read|summari[sz]e) (this|the) page$|^what(?:'s| is) on (this|the) page$/.test(low)) {
+    const r = await agentRun("read"); if (r.error) return { text: r.error, kind: "🌐 Browser agent" };
+    const body = r.text.length < 40 ? "The page has almost no text (it may be mostly pictures or still loading)." : summarise(r.text, /summari/.test(low) ? 5 : 6);
+    return { text: `${r.title || "This page"}\n${body}`, kind: "🌐 Browser agent · from the page", sources: [{ label: r.title || r.url, url: r.url }] };
+  }
+  if (/^(what can i click|list (the )?(links|buttons)|show (me )?(the )?(links|buttons))$/.test(low)) {
+    const r = await agentRun("list"); if (r.error) return { text: r.error, kind: "🌐 Browser agent" };
+    if (!r.items.length) return { text: "I couldn't find anything to click on this page.", kind: "🌐 Browser agent" };
+    return { text: `Numbered on the page for 15 seconds. Say "click" and a number or a name:\n` + r.items.map(x => `${x.n}. ${x.label} (${x.kind})`).join("\n"), kind: "🌐 Browser agent" };
+  }
+  if ((m = s.match(/^(?:click|press|tap)\s+(?:on\s+)?(?:the\s+)?(?:number\s+)?(.+?)(?:\s+(?:button|link))?$/i))) {
+    const n = /^\d+$/.test(m[1]) ? +m[1] : 0, args = n ? { n, check: true } : { text: m[1], check: true };
+    const r = await agentRun("click", args);
+    if (r.confirm) { confirmClick = Object.assign({}, args, { check: false }); return { text: `"${r.confirm}" might buy, send or delete something. Reply "yes" to click it, or "no".`, kind: "🌐 Browser agent · needs your OK" }; }
+    return { text: r.error || `Clicked "${r.clicked}".`, kind: "🌐 Browser agent" };
+  }
+  if ((m = s.match(/^(?:type|enter|fill in|fill)\s+["“]?(.+?)["”]?(?:\s+(?:in|into)\s+(?:the\s+)?(.+?)(?:\s+(?:box|field))?)?(\s+and\s+(?:press\s+enter|submit|search|go))?$/i))) {
+    const r = await agentRun("type", { text: m[1], field: m[2] || "", submit: !!m[3] });
+    return { text: r.error || `Typed "${r.typed}" into ${r.into}${r.submitted ? " and submitted it" : ""}.`, kind: "🌐 Browser agent" };
+  }
+  if ((m = s.match(/^find\s+["“]?(.+?)["”]?\s+on (?:this|the) page$/i))) {
+    const r = await agentRun("find", { text: m[1] }); if (r.error) return { text: r.error, kind: "🌐 Browser agent" };
+    return { text: r.count ? `Found "${m[1]}" ${r.count} time${r.count === 1 ? "" : "s"}:\n` + r.snippets.map(x => "… " + x + " …").join("\n") : `"${m[1]}" isn't on this page.`, kind: "🌐 Browser agent" };
+  }
+  return null;
+}
+let pendingWrite = null;
+async function coworkAnswer(s, low) {
+  const K = "📁 Co-work"; let m;
+  if (/^folder help$/.test(low)) return { text: "I can work with files in one folder you choose, and never delete anything. Try:\n• open folder\n• list files (or list files in reports)\n• read notes.txt / summarise report.md\n• search my files for invoice\n• create file todo.txt with buy milk\n• save this as answer.txt (saves my last answer)", kind: K };
+  if (/^(open|choose|pick|select|change) (a |my |the )?folder/.test(low)) { const f = await inv("cowork_pick"); if (!f) return { text: "No folder chosen.", kind: K }; folderName = f; return { text: `I'll work in ${f}. I can list, read, search and create files there, and I never delete anything. Say "folder help" for ideas.`, kind: K }; }
+  if (/^(forget|close) (the )?folder$/.test(low)) { await inv("cowork_forget"); folderName = null; return { text: "Done. I've let go of the folder.", kind: K }; }
+  if (!folderName) return { text: "Choose a folder first: say \"open folder\". I'll only work inside it.", kind: K };
+  try {
+    if ((m = low.match(/^(?:list|show)(?: me)? (?:the |my )?files(?: in (.+))?$/))) {
+      const sub = m[1] ? s.slice(s.toLowerCase().lastIndexOf(m[1])) : "";
+      const list = await inv("cowork_list", { sub });
+      if (!list.length) return { text: "That folder is empty.", kind: K };
+      const size = b => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : b > 1024 ? Math.round(b / 1024) + " KB" : b + " B";
+      return { text: `${list.length} item${list.length === 1 ? "" : "s"}${sub ? " in " + sub : ""}:\n` + list.slice(0, 80).map(e => e.dir ? `📁 ${e.name}/` : `• ${e.name} (${size(e.size)})`).join("\n") + (list.length > 80 ? `\n…and ${list.length - 80} more` : ""), kind: K };
+    }
+    if ((m = s.match(/^(?:read|open|show)(?: the)? file\s+(.+)$/i)) || (m = s.match(/^read\s+(.+\.(?:txt|md|csv|json|html?|log))$/i))) {
+      const t = await inv("cowork_read", { rel: m[1] });
+      return { text: `${m[1]} (${t.length.toLocaleString("en-IN")} characters):\n\n${t.slice(0, 3000)}${t.length > 3000 ? "\n\n… (showing the first 3,000 characters; say \"summarise " + m[1] + "\" for a summary)" : ""}`, kind: K };
+    }
+    if ((m = s.match(/^summari[sz]e(?: the)?(?: file)?\s+(.+)$/i))) {
+      const t = await inv("cowork_read", { rel: m[1] });
+      return { text: `Summary of ${m[1]}:\n${summarise(t, 6)}`, kind: K + " · from the file", sources: [{ label: "📄 " + m[1], quote: t.slice(0, 500) }] };
+    }
+    if ((m = s.match(/^(?:search|find)\s+(.+?)\s+in (?:my |the )?(?:files|folder)$/i)) || (m = s.match(/^search (?:my |the )?(?:files|folder) for\s+(.+)$/i))) {
+      const hits = await inv("cowork_search", { query: m[1] });
+      if (!hits.length) return { text: `"${m[1]}" isn't in any text file in your folder.`, kind: K };
+      return { text: `Found "${m[1]}" in:\n` + hits.slice(0, 30).map(h => h.line ? `• ${h.file}, line ${h.line}: ${h.text}` : `• ${h.file} ${h.text}`).join("\n") + (hits.length > 30 ? `\n…${hits.length - 30} more` : ""), kind: K };
+    }
+    if ((m = s.match(/^save (?:this|that|the answer|your answer) (?:as|to)\s+(.+)$/i))) {
+      const last = current && current.msgs.slice().reverse().find(x => x.role === "assistant");
+      if (!last) return { text: "There's no answer in this chat to save yet.", kind: K };
+      return await writeFile(m[1], last.text, false);
+    }
+    if ((m = s.match(/^(?:create|make|write)(?: a)? (?:file|note)(?: called| named)?\s+(\S+?)(?:\s+(?:with|saying|containing)\s+|:\s*)([\s\S]+)$/i))) return await writeFile(m[1], m[2], false);
+    if (/^overwrite$/.test(low) && pendingWrite) { const p = pendingWrite; pendingWrite = null; return await writeFile(p.rel, p.content, true); }
+  } catch (err) { return { text: String(err), kind: K }; }
+  return { text: "Say \"folder help\" to see what I can do with your files.", kind: K };
+}
+async function writeFile(rel, content, overwrite) {
+  rel = rel.trim(); if (!/\.[a-z0-9]{1,5}$/i.test(rel)) rel += ".txt";
+  try { const p = await inv("cowork_write", { rel, content, overwrite }); pendingWrite = null; return { text: `Saved ${rel} in your folder.`, kind: "📁 Co-work" }; }
+  catch (err) { if (/already exists/.test(String(err))) pendingWrite = { rel, content }; return { text: String(err), kind: "📁 Co-work" }; }
+}
+
+
+/* ---------- Who holds a post right now (website v3.7) ----------
+   "Who is the prime minister of India?", "CM of Andhra Pradesh", "CEO of Google": the answer changes over time, so
+   Compass asks Wikidata (the structured database behind Wikipedia) in Online mode. Only the search words are sent. */
+const OFFICES = "prime minister|deputy prime minister|president|vice president|vice-president|chief minister|deputy chief minister|governor|lieutenant governor|mayor|premier|chancellor|king|queen|monarch|emperor|pope|chief justice|speaker|finance minister|home minister|foreign minister|external affairs minister|defence minister|defense minister|education minister|health minister|railway minister|leader of the opposition|secretary[- ]general|ceo|chief executive officer|chief executive|chairman|chairperson|chair|managing director|md|founder|owner|captain|head coach|coach|manager|director|vice chancellor|principal|dean|head of state|head of government|rbi governor|chief election commissioner|army chief|chief of army staff";
+const OFFICE_RE = new RegExp(`^(?:who(?:'s| is| are| was the current)?|what(?:'s| is) the name of|name|tell me|do you know)?\\s*(?:the\\s+)?(?:current\\s+|present\\s+|new\\s+|sitting\\s+|incumbent\\s+)?(${OFFICES}|pm|cm)\\s+(?:of|for|in|at)\\s+(?:the\\s+)?(.+?)(?:\\s+(?:now|today|currently|right now|at present|in 20\\d\\d))?\\s*\\??$`, "i");
+const OFFICE_RE2 = new RegExp(`^(?:who(?:'s| is| are)\\s+)?(?:the\\s+)?(?:current\\s+|present\\s+)?(.+?)(?:'s|s')\\s+(${OFFICES}|pm|cm)(?:\\s+(?:now|today|currently|right now))?\\s*\\??$|^(.+?)\\s+(${OFFICES}|pm|cm)(?:\\s+(?:name|now|today|currently))?\\s*\\??$`, "i");
+const PROP = { "prime minister": "P6", "chief minister": "P6", premier: "P6", mayor: "P6", "head of government": "P6", chancellor: "P6",
+  president: "P35", king: "P35", queen: "P35", monarch: "P35", emperor: "P35", governor: "P35", "head of state": "P35",
+  ceo: "P169", "chief executive officer": "P169", "chief executive": "P169", "managing director": "P169", md: "P169",
+  chairman: "P488", chairperson: "P488", chair: "P488", founder: "P112", owner: "P127", captain: "P634", "head coach": "P286", coach: "P286", manager: "P286", director: "P1037" };
+function officeAsk(q) {
+  const s = q.trim().replace(/[?!.]+$/, "");
+  let m = s.match(OFFICE_RE), role, place;
+  if (m) { role = m[1]; place = m[2]; }
+  else if ((m = s.match(OFFICE_RE2)) && /^(who|the|current|present)\b/i.test(s) || (m && /\b(name|now|today|currently)$/i.test(s))) { role = m[2] || m[4]; place = m[1] || m[3]; }
+  if (!role || !place) return null;
+  place = place.replace(/^(the)\s+/i, "").replace(/\b(currently|now|today)\b/ig, "").trim();
+  if (place.split(/\s+/).length > 6 || /\b(is|are|was|do|does|did|how|why|what)\b/i.test(place)) return null;
+  role = role.toLowerCase().replace(/^pm$/, "prime minister").replace(/^cm$/, "chief minister").replace("vice-president", "vice president").replace("defense", "defence");
+  return { role, place };
+}
+const WD = "https://www.wikidata.org/w/api.php?origin=*&format=json&";
+const wdTime = t => { if (!t) return ""; const m = t.match(/^\+?(\d{4})-(\d{2})-(\d{2})/); if (!m) return ""; if (m[2] === "00") return m[1]; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +(m[3] === "00" ? 1 : m[3]))); return m[3] === "00" ? d.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }) : d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }); };
+function currentHolders(claims) {   // statements with no end date, the preferred ones first, the latest start first
+  const live = (claims || []).filter(c => c.mainsnak && c.mainsnak.datavalue && c.rank !== "deprecated" && !(c.qualifiers && c.qualifiers.P582));
+  const pref = live.filter(c => c.rank === "preferred"); const pool = pref.length ? pref : live;
+  return pool.map(c => ({ id: c.mainsnak.datavalue.value.id, since: c.qualifiers && c.qualifiers.P580 && c.qualifiers.P580[0].datavalue ? c.qualifiers.P580[0].datavalue.value.time : "" }))
+    .sort((a, b) => (b.since || "").localeCompare(a.since || ""));
+}
+async function wdLabels(ids) { if (!ids.length) return {}; const e = await getJson(WD + "action=wbgetentities&props=labels|descriptions&languages=en&ids=" + ids.slice(0, 20).join("|")); const out = {}; for (const [k, v] of Object.entries(e.entities || {})) out[k] = { name: v.labels && v.labels.en && v.labels.en.value, desc: v.descriptions && v.descriptions.en && v.descriptions.en.value }; return out; }
+async function officeHolder(ask) {
+  const { role, place } = ask;
+  const title = role.replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/^Ceo$/, "CEO").replace(/^Md$/, "MD").replace(/^Rbi /, "RBI ") + " of " + place.replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bOf\b/g, "of").replace(/\bAnd\b/g, "and");
+  // 1) the office itself ("Prime Minister of India") lists who holds it
+  const found = await getJson(WD + "action=wbsearchentities&language=en&type=item&limit=5&search=" + encodeURIComponent(title));
+  const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  let holders = [], officeLabel = title, officeId = null;
+  for (const it of (found.search || []).slice(0, 3)) {
+    if (norm(it.label) !== norm(title) && !(it.aliases || []).some(a => norm(a) === norm(title)) && norm(it.match && it.match.text) !== norm(title)) continue;
+    const c = await getJson(WD + "action=wbgetclaims&property=P1308&entity=" + it.id);
+    holders = currentHolders(c.claims && c.claims.P1308);
+    if (holders.length) { officeLabel = it.label; officeId = it.id; break; }
+  }
+  // 2) otherwise the country, state, company or team names its head ("India" -> head of government)
+  if (!holders.length && PROP[role]) {
+    const p = await getJson(WD + "action=wbsearchentities&language=en&type=item&limit=3&search=" + encodeURIComponent(place));
+    for (const it of (p.search || []).slice(0, 2)) {
+      const c = await getJson(WD + "action=wbgetclaims&property=" + PROP[role] + "&entity=" + it.id);
+      holders = currentHolders(c.claims && c.claims[PROP[role]]);
+      if (holders.length) { officeId = it.id; officeLabel = `${role.replace(/^ceo$/, "CEO")} of ${it.label}`; break; }
+    }
+  }
+  if (!holders.length) return null;
+  const names = await wdLabels(holders.map(h => h.id));
+  const list = holders.map(h => ({ name: names[h.id] && names[h.id].name, desc: names[h.id] && names[h.id].desc, since: wdTime(h.since), id: h.id })).filter(h => h.name);
+  if (!list.length) return null;
+  const top = list[0], label = officeLabel.charAt(0).toUpperCase() + officeLabel.slice(1);
+  const many = role === "founder" || role === "owner";
+  let text = many && list.length > 1 ? `The ${officeLabel.replace(/^founder/i, "founders")} ${list.length > 2 ? "are " + list.slice(0, -1).map(x => x.name).join(", ") + " and " + list[list.length - 1].name : "are " + list[0].name + " and " + list[1].name}.`
+    : `${top.name} is the ${label.replace(/^./, c => c.toLowerCase()).replace(/^([a-z])/, c => c)}${top.since ? `, in office since ${top.since}` : ""}.`;
+  text = text.replace(/ is the ([a-z])/, (x, c) => " is the " + c);
+  if (!many && list.length > 1 && list[1].since === top.since) text += ` Wikidata also lists ${list.slice(1, 3).map(x => x.name).join(" and ")}.`;
+  if (top.desc && !many) text += ` (${top.desc.charAt(0).toUpperCase() + top.desc.slice(1)}.)`;
+  return { text: text + "\nThis comes from Wikidata, which people update when things change, so it's usually current.", sources: [{ label: top.name + " · Wikidata", url: "https://www.wikidata.org/wiki/" + top.id }].concat(officeId ? [{ label: label + " · Wikidata", url: "https://www.wikidata.org/wiki/" + officeId }] : []) };
+}
+// "I asked the name", "that's wrong", "just the name": feedback on the last answer, not a new question
+const COMPLAINT_RE = /^(?:no[,.!]?\s*)?(?:i (?:asked|wanted|want|need)(?: you)?(?: for)? (?:the |his |her |their |a )?(?:name|person|who|answer)|(?:give|tell) me (?:the |his |her |their )?name|what(?:'s| is) (?:his|her|their) name|(?:just|only) (?:the )?name|(?:that'?s |this is )?(?:not what i asked|wrong|not correct|incorrect|not the answer)|wrong answer|answer (?:my|the) question|you didn'?t answer|that'?s not (?:it|right)|i asked who)[\s.!?]*$/i;
+function previousQuestion() {
+  if (!current) return null;
+  const us = current.msgs.filter(m => m.role === "user");
+  for (let i = us.length - 2; i >= 0; i--) if (!COMPLAINT_RE.test(us[i].text.trim())) return us[i].text;
+  return null;
+}
+
 </script>
 </body>
 </html>
