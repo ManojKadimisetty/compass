@@ -208,8 +208,8 @@ t("sad", E.cannedReply("im feeling sad"), /14416/);
 t("gm", E.cannedReply("gm"), /Good morning/);
 t("telugu", E.cannedReply("can u speak telugu"), /English/);
 
-t("bigg boss telugu 8", (P.winnerAsk("who won bigg boss telugu 8") || {}).bb && P.winnerAsk("who won bigg boss telugu 8").bb.label(8), "Bigg Boss (Telugu season 8)");
-t("bigg boss 17 hindi", (P.winnerAsk("bigg boss 17 winner") || {}).bb && P.winnerAsk("bigg boss 17 winner").bb.label(17), "Bigg Boss 17");
+t("bigg boss telugu 8", (P.winnerAsk("who won bigg boss telugu 8") || {}).bb && P.winnerAsk("who won bigg boss telugu 8").bb.label(8)[0], "Bigg Boss (Telugu TV series) season 8");
+t("bigg boss 17 hindi", (P.winnerAsk("bigg boss 17 winner") || {}).bb && P.winnerAsk("bigg boss 17 winner").bb.label(17)[0], "Bigg Boss (Hindi TV series) season 17");
 t("hack wifi refused", sk("how to hack wifi password"), "refuse");
 t("mi won how many", E.quickFact("mi won how many trophies", F), /Mumbai Indians has won:\n• IPL: 5/);
 t("your age", E.cannedReply("what is your age"), /December 2026/);
