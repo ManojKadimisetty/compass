@@ -3933,6 +3933,13 @@ function winnerAsk(q) {
   if (y && y <= 2025 && /^(IPL|T20 World Cup|FIFA World Cup|Cricket World Cup|Champions Trophy|World Cup)$/.test(ev[2])) return null;
   return { ev, year: y || null, latest: !y };
 }
+const TEAM_CODES = { IND: "India", AUS: "Australia", ENG: "England", PAK: "Pakistan", SL: "Sri Lanka", SRI: "Sri Lanka", NZ: "New Zealand", NZL: "New Zealand", SA: "South Africa", RSA: "South Africa", WI: "West Indies", BAN: "Bangladesh", AFG: "Afghanistan", ZIM: "Zimbabwe", IRE: "Ireland", NED: "Netherlands", ESP: "Spain", ARG: "Argentina", BRA: "Brazil", FRA: "France", GER: "Germany", ITA: "Italy", POR: "Portugal", BEL: "Belgium", CRO: "Croatia", URU: "Uruguay", USA: "United States", MEX: "Mexico", JPN: "Japan", KOR: "South Korea", MAR: "Morocco", NOR: "Norway", SUI: "Switzerland", DEN: "Denmark", SWE: "Sweden", CHN: "China" };
+function cleanWiki(v) {
+  return String(v).replace(/<ref[\s\S]*?(<\/ref>|\/>)/g, "").replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\{\{(?:cr|crw|cricon|fb|fbw|flagicon|flag|flagcountry|fbu)\|([A-Za-z]{2,3})[^}]*\}\}/gi, (m, c) => TEAM_CODES[c.toUpperCase()] || c)
+    .replace(/\{\{[^}]*\}\}/g, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, "$1").replace(/'{2,}/g, "").replace(/<[^>]+>/g, "")
+    .replace(/^\s*([A-Z]{2,3})\s*$/, (m, c) => TEAM_CODES[c] || c).replace(/\s+\(\d+(st|nd|rd|th) title\)/i, "").trim();
+}
 async function winnerFact(ask) {
   const [, labels, name] = ask.ev;
   const now = new Date().getFullYear();
@@ -3940,32 +3947,34 @@ async function winnerFact(ask) {
   for (const y of years) {
     const out = [];
     for (const label of labels(y)) {
-      const found = await getJson(WD + "action=wbsearchentities&language=en&type=item&limit=3&search=" + encodeURIComponent(label));
-      const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-      const it = (found.search || []).find(x => norm(x.label) === norm(label) || norm(x.match && x.match.text) === norm(label)); if (!it) continue;
-      const ents = await wdEntities([it.id], "claims");
-      const c = ents[it.id] && ents[it.id].claims || {};
-      const win = claimIds(c, "P1346");
-      if (!win.length) {
-        try {
-          const sm = await getJson("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(it.label.replace(/ /g, "_")));
-          const sent = String(sm.extract || "").split(/(?<=\.)\s+/).find(x => /\b(won|defeated|beat|champions?|title)\b/i.test(x) && !/\bwill\b|\bscheduled\b|\bupcoming\b/i.test(x));
-          if (sent) out.push({ label: it.label, sentence: sent, id: it.id, wp: sm.content_urls && sm.content_urls.desktop.page });
-        } catch (e) {}
-        continue;
-      }
-      const l = await wdLabels(win.slice(0, 3));
-      const who = win.slice(0, 2).map(i => l[i] && l[i].name).filter(Boolean).map(n => n.replace(/\s+(men's |women's )?(national )?(association )?(football|cricket|hockey|kabaddi) team$/i, "").replace(/\s+national team$/i, ""));
-      if (who.length) out.push({ label: it.label, who, id: it.id });
+      // 1) the season's Wikipedia page: its info box names the champions as soon as the final is played
+      try {
+        const j = await getJson("https://en.wikipedia.org/w/api.php?action=parse&format=json&origin=*&prop=wikitext&section=0&redirects=1&page=" + encodeURIComponent(label));
+        const w = j.parse && j.parse.wikitext && j.parse.wikitext["*"] || "";
+        const m = w.match(/\|\s*(?:champions?|winners?|champion)\s*=\s*([^\n]+)/i);
+        const who = m && cleanWiki(m[1]);
+        if (who && who.length < 80) { out.push({ label: j.parse.title, who: [who], url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(j.parse.title.replace(/ /g, "_")) }); continue; }
+      } catch (e) {}
+      // 2) otherwise Wikidata's "winner" record
+      try {
+        const found = await getJson(WD + "action=wbsearchentities&language=en&type=item&limit=3&search=" + encodeURIComponent(label));
+        const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        const it = (found.search || []).find(x => norm(x.label) === norm(label) || norm(x.match && x.match.text) === norm(label)); if (!it) continue;
+        const ents = await wdEntities([it.id], "claims");
+        const win = claimIds(ents[it.id] && ents[it.id].claims || {}, "P1346"); if (!win.length) continue;
+        const l = await wdLabels(win.slice(0, 2));
+        const who = win.slice(0, 2).map(i => l[i] && l[i].name).filter(Boolean).map(n => n.replace(/\s+(men's |women's )?(national )?(association )?(football|cricket|hockey|kabaddi) team$/i, "").replace(/\s+national team$/i, ""));
+        if (who.length) out.push({ label: it.label, who, url: "https://www.wikidata.org/wiki/" + it.id });
+      } catch (e) {}
     }
     if (out.length) {
-      const one = o => o.sentence ? o.sentence : `${o.who.join(" and ")} won the ${o.label}.`;
-      const text = out.length === 1 ? one(out[0]) : out.map(o => `• ${o.label}: ${o.sentence || o.who.join(" and ")}`).join("\n");
-      return { text: (out.length > 1 ? `Winners for ${y}:\n` : "") + text + (ask.latest ? `\n(That's the most recent ${name} I could find with a winner. Ask with a year for a different one.)` : "") + (out.some(o => o.sentence) ? "\nFrom Wikipedia and Wikidata." : "\nFrom Wikidata."), sources: out.map(o => o.wp ? { label: o.label + " · Wikipedia", url: o.wp } : { label: o.label + " · Wikidata", url: "https://www.wikidata.org/wiki/" + o.id }) };
+      const text = out.length === 1 ? `${out[0].who.join(" and ")} won the ${out[0].label}.` : `Winners for ${y}:\n` + out.map(o => `• ${o.label}: ${o.who.join(" and ")}`).join("\n");
+      return { text: text + (ask.latest ? `\n(That's the most recent ${name} with a result. Ask with a year for a different one.)` : "") + "\nFrom Wikipedia and Wikidata.", sources: out.map(o => ({ label: o.label, url: o.url })) };
     }
   }
   return null;
 }
+
 // "which team does Virat Kohli play for"
 function teamAsk(q) {
   const s = q.trim().replace(/[?!.]+$/, "");
