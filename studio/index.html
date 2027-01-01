@@ -106,6 +106,7 @@
 <script src="codemirror.bundle.js"></script>
 <script>
 "use strict";
+const STUDIO_V = "1.0";   // bump when a worker file changes, so browsers fetch the new copy
 // ---------- Look and feel: same background and accent as Compass ----------
 const prefs = (() => { try { return JSON.parse(localStorage.getItem("compass.prefs") || "{}"); } catch { return {}; } })();
 document.documentElement.dataset.mode = prefs.mode || "lightsout";
@@ -190,7 +191,7 @@ $("tabOut").onclick = () => selectTab("out"); $("tabPrev").onclick = () => selec
 // ---------- Running code ----------
 let pyWorker = null, pyReady = null, jsWorker = null, running = null, runTimer = null;
 function startPy() {
-  pyWorker = new Worker("py-worker.js");
+  pyWorker = new Worker("py-worker.js?v=" + STUDIO_V);
   setStatus("Loading Python (about 12 MB the first time, then from the browser cache)…");
   pyReady = new Promise((res, rej) => {
     pyWorker.onmessage = e => { const d = e.data; if (d.type === "ready") { setStatus(`Python ${d.version} ready`); res(); } else if (d.type === "fatal") { setStatus("Python couldn't start."); print(d.text + "\n", "err"); rej(); } else handle(d); };
@@ -219,7 +220,7 @@ async function run() {
     try { await pyReady; } catch { running = null; $("run").disabled = false; $("stop").disabled = true; clearInterval(runTimer); return; }
     setStatus("Running…"); pyWorker.postMessage({ code, stdin });
   } else {
-    if (!jsWorker) { jsWorker = new Worker("js-worker.js"); jsWorker.onmessage = e => { if (e.data.type !== "ready") handle(e.data); }; }
+    if (!jsWorker) { jsWorker = new Worker("js-worker.js?v=" + STUDIO_V); jsWorker.onmessage = e => { if (e.data.type !== "ready") handle(e.data); }; }
     setStatus("Running…"); jsWorker.postMessage({ code, stdin });
   }
 }
