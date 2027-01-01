@@ -4093,8 +4093,8 @@ async function writeFile(rel, content, overwrite) {
    "Who is the prime minister of India?", "CM of Andhra Pradesh", "CEO of Google": the answer changes over time, so
    Compass asks Wikidata (the structured database behind Wikipedia) in Online mode. Only the search words are sent. */
 const OFFICES = "prime minister|deputy prime minister|president|vice president|vice-president|chief minister|deputy chief minister|governor|lieutenant governor|mayor|premier|chancellor|king|queen|monarch|emperor|pope|chief justice|speaker|finance minister|home minister|foreign minister|external affairs minister|defence minister|defense minister|education minister|health minister|railway minister|leader of the opposition|secretary[- ]general|ceo|chief executive officer|chief executive|chairman|chairperson|chair|managing director|md|founder|owner|captain|head coach|coach|manager|director|vice chancellor|principal|dean|head of state|head of government|rbi governor|chief election commissioner|army chief|chief of army staff";
-const OFFICE_RE = new RegExp(`^(?:who(?:'s| is| are| was the current)?|what(?:'s| is) the name of|name|tell me|do you know)?\\s*(?:the\\s+)?(?:current\\s+|present\\s+|new\\s+|sitting\\s+|incumbent\\s+)?(${OFFICES}|pm|cm)\\s+(?:of|for|in|at)\\s+(?:the\\s+)?(.+?)(?:\\s+(?:now|today|currently|right now|at present|in 20\\d\\d))?\\s*\\??$`, "i");
-const OFFICE_RE2 = new RegExp(`^(?:who(?:'s| is| are)\\s+)?(?:the\\s+)?(?:current\\s+|present\\s+)?(.+?)(?:'s|s')\\s+(${OFFICES}|pm|cm)(?:\\s+(?:now|today|currently|right now))?\\s*\\??$|^(.+?)\\s+(${OFFICES}|pm|cm)(?:\\s+(?:name|now|today|currently))?\\s*\\??$`, "i");
+const OFFICE_RE = new RegExp(`^(?:who(?:'s| is| are| was the current)?|what(?:'s| is) the name of|name|tell me|do you know)?\\s*(?:the\\s+)?(?:current\\s+|present\\s+|new\\s+|sitting\\s+|incumbent\\s+)?(${OFFICES}|deputy cm|dy\\.? cm|deputy pm|pm|cm)\\s+(?:of|for|in|at)\\s+(?:the\\s+)?(.+?)(?:\\s+(?:now|today|currently|right now|at present|in 20\\d\\d))?\\s*\\??$`, "i");
+const OFFICE_RE2 = new RegExp(`^(?:who(?:'s| is| are)\\s+)?(?:the\\s+)?(?:current\\s+|present\\s+)?(.+?)(?:'s|s')\\s+(${OFFICES}|deputy cm|dy\\.? cm|deputy pm|pm|cm)(?:\\s+(?:now|today|currently|right now))?\\s*\\??$|^(.+?)\\s+(${OFFICES}|deputy cm|dy\\.? cm|deputy pm|pm|cm)(?:\\s+(?:name|now|today|currently))?\\s*\\??$`, "i");
 const PROP = { "prime minister": "P6", "chief minister": "P6", premier: "P6", mayor: "P6", "head of government": "P6", chancellor: "P6",
   president: "P35", king: "P35", queen: "P35", monarch: "P35", emperor: "P35", governor: "P35", "head of state": "P35",
   ceo: "P169", "chief executive officer": "P169", "chief executive": "P169", "managing director": "P169", md: "P169",
@@ -4120,7 +4120,7 @@ function officeAsk(q) {
   place = place.replace(/^(the)\s+/i, "").replace(/\b(currently|now|today)\b/ig, "").trim();
   if (place.split(/\s+/).length > 6 || /\b(is|are|was|do|does|did|how|why|what)\b/i.test(place)) return null;
   place = PLACE_ALIAS[place.toLowerCase()] || place;
-  role = role.toLowerCase().replace(/^pm$/, "prime minister").replace(/^cm$/, "chief minister").replace("vice-president", "vice president").replace("defense", "defence");
+  role = role.toLowerCase().replace(/^(deputy|dy\.?) cm$/, "deputy chief minister").replace(/^deputy pm$/, "deputy prime minister").replace(/^pm$/, "prime minister").replace(/^cm$/, "chief minister").replace("vice-president", "vice president").replace("defense", "defence");
   return { role, place };
 }
 const WD = "https://www.wikidata.org/w/api.php?origin=*&format=json&";
@@ -4571,15 +4571,24 @@ async function findEntity(name, needPerson, needProp) {
     getJson(WD + "action=wbsearchentities&language=en&type=item&limit=6&search=" + encodeURIComponent(name)).catch(() => ({})),
     getJson(WD + "action=query&list=search&srlimit=6&srprop=&srsearch=" + encodeURIComponent(name + (needPerson ? " haswbstatement:P31=Q5" : ""))).catch(() => ({}))]);
   const ids = [...new Set([...(found.search || []).map(x => x.id), ...((full.query && full.query.search) || []).map(x => x.title)])].slice(0, 12); if (!ids.length) return null;
-  const ents = await wdEntities(ids, "claims|labels|descriptions|sitelinks");
+  // first a light look (names and how widely known), then full details only for the top few
+  const light = await wdEntities(ids, "labels|aliases|sitelinks/urls");
+  const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), want = norm(name);
+  const ranked = ids.filter(id => light[id]).map(id => {
+    const v = light[id], names = [wdName(v), ...((v.aliases && (v.aliases.en || [])).map(a => a.value))].map(norm);
+    const exact = names.includes(want), starts = names.some(n => n.startsWith(want) || n.endsWith(" " + want));
+    return { id, s: Object.keys(v.sitelinks || {}).length + (exact ? 60 : starts ? 25 : 0) };
+  }).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.id);
+  const ents = await wdEntities(ranked, "claims|labels|descriptions|sitelinks/urls");
   let best = null, bs = -1;
-  for (const id of ids) {
+  for (const id of ranked) {
     const v = ents[id]; if (!v) continue; const c = v.claims || {};
     const human = claimIds(c, "P31").includes("Q5");
     if (needPerson && !human) continue;
     if (needProp && !c[needProp]) continue;
     const indian = claimIds(c, "P27").includes("Q668") || claimIds(c, "P17").includes("Q668");
-    const score = Object.keys(v.sitelinks || {}).length + (indian ? 25 : 0);   // Compass is mostly used in India
+    const lv = light[id], names = [wdName(lv), ...((lv.aliases && (lv.aliases.en || [])).map(a => a.value))].map(norm);
+    const score = Object.keys(v.sitelinks || {}).length + (indian ? 25 : 0) + (names.includes(want) ? 60 : 0);   // Compass is mostly used in India
     if (score > bs) { bs = score; best = { id, v, c }; }
   }
   return best;
