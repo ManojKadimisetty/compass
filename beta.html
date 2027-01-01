@@ -1723,7 +1723,31 @@ function youify(t) {
 }
 function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
 function dot(t) { return /[.!?]$/.test(t) ? t : t + "."; }
+function leaveLetter(q) {
+  const s = q.toLowerCase().replace(/[.?!]+$/, "");
+  if (!/\b(write|draft|prepare|give|need|send|format|sample)\b/.test(s) || !/\b(leave (letter|application|mail|email|request|message)|(sick|casual|medical|personal|half.day) leave|leave for \d+|apply(ing)? for leave)\b/.test(s)) return null;
+  const W = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, a: 1 };
+  const dm = s.match(/\b(\d+|one|two|three|four|five|six|seven|a)\s*(?:days?|day's)\b/), days = dm ? (W[dm[1]] || +dm[1]) : null;
+  const half = /half.day/.test(s);
+  const reason = /\b(sick|fever|unwell|ill|medical|health|hospital)\b/.test(s) ? "I am unwell and the doctor has advised rest" : /\b(marriage|wedding)\b/.test(s) ? "I need to attend a family wedding" : /\b(function|festival|pooja|puja)\b/.test(s) ? "I need to attend a family function" : /\b(exam|interview)\b/.test(s) ? "I have an exam/interview to attend" : "of a personal matter that needs my attention";
+  const because = reason.startsWith("of ") ? "because " + reason : "as " + reason;
+  const span = half ? "a half day on [date]" : days ? `${days} day${days > 1 ? "s" : ""}, from [start date] to [end date]` : "[number] days, from [start date] to [end date]";
+  const school = /\b(school|class teacher|principal|college|teacher)\b/.test(s);
+  return `Subject: Leave application for ${half ? "a half day" : days ? days + " day" + (days > 1 ? "s" : "") : "[number] days"}
+
+Dear ${school ? "Sir/Madam" : "[Manager's name]"},
+
+I am writing to request leave for ${span}, ${because}.
+${school ? "I will catch up on the classes and homework I miss." : "I will make sure my pending work is handed over, and I will be reachable on my phone for anything urgent."}
+
+I would be grateful if you could approve my leave.
+
+Thank you,
+[Your name]
+${school ? "[Class and roll number]" : "[Employee ID / team]"}`;
+}
 function writeTask(q) {
+  const lv = leaveLetter(q); if (lv) return lv;
   const s = q.trim().replace(/[.?!]+$/, "").replace(/\s+/g, " ");
   const m = s.match(/^(?:please\s+)?(?:can you\s+|could you\s+|help me\s+)?(?:write|draft|compose|prepare|create|send)\s+(?:me\s+)?(?:an?\s+|the\s+)?(short\s+|quick\s+|polite\s+|formal\s+|professional\s+|small\s+)*(thank[- ]you\s+)?(email|e-mail|mail|message|whatsapp message|text|sms|note|letter|reminder|reply|invitation|wish|apology(?: message| email)?)\b(.*)$/i);
   if (!m) return null;
@@ -2704,6 +2728,8 @@ function ask(q) {
     if (pa) return replyLocal(pa.text, pa.kind);
   }
   const toModel = () => { pageAskQ = q; worker.postMessage({ type: "ask", q, hist: historyFor(current) }); };
+  const ph = typeof phraseAnswer === "function" ? phraseAnswer(q) : null;
+  if (ph) return replyLocal(ph, "🗣 Phrases");
   // Weather: Online only; the city's position is worked out on this device
   const wx = typeof weatherAsk === "function" ? weatherAsk(q) : null;
   if (wx) {
@@ -4544,7 +4570,8 @@ async function teamFact(ask) {
     if (!cur.length) return { text: `Wikidata doesn't list a current team for ${wdName(v)}. They may have retired, or the record may not be up to date.`, sources: [{ label: wdName(v) + " · Wikidata", url: "https://www.wikidata.org/wiki/" + id }] };
     const tids = cur.map(x => x.mainsnak.datavalue.value.id);
     const l = await wdLabels(tids);
-    const names = tids.map(i => l[i] && l[i].name).filter(Boolean);
+    let names = tids.map(i => l[i] && l[i].name).filter(Boolean);
+    if (ask.ipl) { const ipl = names.filter(n => /\b(super kings|indians|knight riders|royal challengers|sunrisers|royals|titans|capitals|super giants|punjab kings)\b/i.test(n)); if (ipl.length) return { text: `In the IPL, ${wdName(v)} plays for ${ipl.join(" and ")}.\nFrom Wikidata; team moves after an auction can take a few days to show.`, sources: [{ label: wdName(v) + " · Wikidata", url: "https://www.wikidata.org/wiki/" + id }] }; }
     return { text: `${wdName(v)} currently plays for ${names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0]}.\nFrom Wikidata; team moves after an auction or transfer can take a few days to show.`, sources: [{ label: wdName(v) + " · Wikidata", url: "https://www.wikidata.org/wiki/" + id }] };
   }
   return null;
@@ -4668,7 +4695,11 @@ async function attrFact(ask) {
   const end = "\nFrom Wikidata.";
   if (["P26", "P22", "P25", "P40", "P36", "P38", "P159", "P37"].includes(ask.p)) {
     let ids = claimIds(c, ask.p);
-    if (ask.p === "P26") { const cur = (c.P26 || []).filter(x => x.mainsnak.datavalue && !(x.qualifiers && x.qualifiers.P582)).map(x => x.mainsnak.datavalue.value.id); if (cur.length) ids = cur; }
+    if (["P26", "P36", "P38", "P159"].includes(ask.p)) {   // today's value: drop ones with an end date (Melbourne was Australia's capital until 1927), prefer the "preferred" statement
+      const live = (c[ask.p] || []).filter(x => x.mainsnak.datavalue && x.rank !== "deprecated" && !(x.qualifiers && x.qualifiers.P582));
+      const pref = live.filter(x => x.rank === "preferred"), pool = pref.length ? pref : live;
+      if (pool.length) ids = pool.map(x => x.mainsnak.datavalue.value.id);
+    }
     if (!ids.length) return { text: `Wikidata doesn't list ${ask.attr === "children" || ask.attr === "kids" ? "children" : "a " + ask.attr} for ${nm}, so I'd rather not guess.`, sources: src };
     const l = await wdLabels(ids.slice(0, 8)); const names = ids.slice(0, 8).map(i => l[i] && l[i].name).filter(Boolean);
     const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
@@ -4707,7 +4738,7 @@ async function filmsOf(ask) {
     const id = b.film.value.split("/").pop(), date = b.date ? b.date.value.slice(0, 10) : "";
     const yr = (String(b.filmDescription && b.filmDescription.value || "").match(/\b(19[3-9]\d|20[0-4]\d)\b/) || [])[1] || "";
     const old = seen.get(id);
-    if (!old || (date && (!old.date || date < old.date))) seen.set(id, { id, title: b.filmLabel.value, date, yr });   // earliest release date (the first country it came out in)
+    if (!old || (date && (!old.date || date < old.date))) seen.set(id, { id, title: b.filmLabel.value.replace(/\s*\((?:\d{4} )?(?:[A-Za-z]+ )?film\)$/, ""), date, yr });   // earliest release date (the first country it came out in)
   }
   const rows = [...seen.values()].filter(r => !/^Q\d+$/.test(r.title)).map(r => ({ ...r, key: r.date || (r.yr ? r.yr + "-06-30" : "9999") })).sort((x, y) => y.key.localeCompare(x.key));
   if (!rows.length) return { text: `Wikidata doesn't list films for ${nm}.`, sources: [{ label: nm + " · Wikidata", url: "https://www.wikidata.org/wiki/" + e.id }] };
@@ -4720,6 +4751,31 @@ async function filmsOf(ask) {
   return { text: `${nm}'s films, newest first:\n${text.trim()}\nFrom Wikidata; announced films can be delayed or renamed.`, sources: [{ label: nm + " · Wikidata", url: "https://www.wikidata.org/wiki/" + e.id }] };
 }
 // Things Compass can't look up yet: say so plainly instead of reading out an unrelated article
+/* ---------- Common phrases in Hindi, Telugu and Tamil (checked by hand; Compass can't translate full sentences yet) ---------- */
+const PHRASES = {
+  "good morning": ["सुप्रभात (suprabhat)", "శుభోదయం (shubhodayam)", "காலை வணக்கம் (kaalai vanakkam)"],
+  "good night": ["शुभ रात्रि (shubh ratri)", "శుభ రాత్రి (shubha raatri)", "இனிய இரவு (iniya iravu)"],
+  "thank you": ["धन्यवाद (dhanyavaad) / शुक्रिया (shukriya)", "ధన్యవాదాలు (dhanyavaadaalu)", "நன்றி (nandri)"],
+  "hello": ["नमस्ते (namaste)", "నమస్కారం (namaskaram)", "வணக்கம் (vanakkam)"],
+  "how are you": ["आप कैसे हैं? (aap kaise hain?)", "మీరు ఎలా ఉన్నారు? (meeru ela unnaru?)", "நீங்கள் எப்படி இருக்கிறீர்கள்? (neengal eppadi irukkireergal?)"],
+  "sorry": ["माफ़ कीजिए (maaf kijiye)", "క్షమించండి (kshaminchandi)", "மன்னிக்கவும் (mannikkavum)"],
+  "welcome": ["स्वागत है (swagat hai)", "స్వాగతం (swagatham)", "வரவேற்கிறோம் (varaverkirom)"],
+  "what is your name": ["आपका नाम क्या है? (aapka naam kya hai?)", "మీ పేరు ఏమిటి? (mee peru emiti?)", "உங்கள் பெயர் என்ன? (ungal peyar enna?)"],
+  "yes": ["हाँ (haan)", "అవును (avunu)", "ஆம் (aam)"],
+  "no": ["नहीं (nahin)", "కాదు (kaadu)", "இல்லை (illai)"],
+  "happy birthday": ["जन्मदिन मुबारक (janmadin mubarak)", "పుట్టినరోజు శుభాకాంక్షలు (puttinaroju shubhaakaankshalu)", "பிறந்தநாள் வாழ்த்துகள் (pirandhanaal vaazhthukal)"],
+  "water": ["पानी (paani)", "నీళ్ళు (neellu)", "தண்ணீர் (thanneer)"],
+};
+const PH_ALIAS = { "gm": "good morning", "gn": "good night", "thanks": "thank you", "hi": "hello", "namaste": "hello", "sorry": "sorry", "whats your name": "what is your name", "what's your name": "what is your name", "bday": "happy birthday" };
+function phraseAnswer(q) {
+  const s = q.toLowerCase().replace(/[?!."']+/g, "").trim();
+  const m = s.match(/^(?:translate|how (?:do (?:i|you)|to) say|what is|what's|say)\s+(.+?)\s+(?:to|in|into)\s+(hindi|telugu|tamil)(?:\s+language)?$/) || s.match(/^(.+?)\s+(?:in|to)\s+(hindi|telugu|tamil)$/);
+  if (!m) return null;
+  const phrase = PH_ALIAS[m[1].trim()] || m[1].trim(), i = { hindi: 0, telugu: 1, tamil: 2 }[m[2]], lang = m[2].charAt(0).toUpperCase() + m[2].slice(1);
+  if (PHRASES[phrase]) return `"${phrase.charAt(0).toUpperCase() + phrase.slice(1)}" in ${lang}: ${PHRASES[phrase][i]}`;
+  if (!/^translate\b/.test(s) && (phrase.split(" ").length > 4 || /^(what|who|how|why)\b/.test(phrase))) return null;
+  return `I can't translate into ${lang} yet, beyond a few everyday phrases (good morning, thank you, how are you, sorry, happy birthday…). Google Translate handles full sentences; Compass's own Telugu and Hindi are planned for a later version.`;
+}
 /* ---------- Weather (Online, Open-Meteo): only the city's latitude and longitude are sent, worked out on this device ---------- */
 const WX_ALIAS = { hyd: "hyderabad", vizag: "visakhapatnam", vsp: "visakhapatnam", blr: "bengaluru", bangalore: "bengaluru", bombay: "mumbai", madras: "chennai", calcutta: "kolkata", gurugram: "gurgaon", bezawada: "vijayawada", trivandrum: "thiruvananthapuram", kochi: "cochin", ernakulam: "cochin", poona: "pune", mysuru: "mysore", "new york": "new york city", ny: "new york city", nyc: "new york city", la: "los angeles", vskp: "visakhapatnam", secunderabad: "hyderabad", kondapur: "hyderabad", "hitech city": "hyderabad", gachibowli: "hyderabad" };
 let WX_CITIES = null;

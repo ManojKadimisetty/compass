@@ -16,9 +16,9 @@ const src = [
   cut("function memoryAnswer", "function memoryMarkdown"),
   cut("/* ---------- Tools (website v3.8)", "(function addToolsButton")
 ].join("\n");
-eval(src + ";globalThis.P = { weatherAsk, attrAsk, filmsOfAsk, cantDo, officeAsk, COMPLAINT_RE, rewriteFollow, personAsk, currencyAsk, filmAsk, winnerAsk, teamAsk, cleanWiki, wikiQuery, agentAsk, siteAsk, checkPlugin, safetyCheck, memoryAnswer, setAgents: a => { agents = a; } };");
+eval(src + ";globalThis.P = { phraseAnswer, weatherAsk, attrAsk, filmsOfAsk, cantDo, officeAsk, COMPLAINT_RE, rewriteFollow, personAsk, currencyAsk, filmAsk, winnerAsk, teamAsk, cleanWiki, wikiQuery, agentAsk, siteAsk, checkPlugin, safetyCheck, memoryAnswer, setAgents: a => { agents = a; } };");
 P.setAgents([{ name: "Film night", steps: ["who directed {input}"] }]);
-eval(engine.replace(/if \(typeof module[^\n]*\n/, "") + ";globalThis.E = { mathAnswer, convertUnits, timeAnswer, cannedReply, quickFact, fdAnswer, festivalAnswer, howTo, sportsAnswer };");
+eval(engine.replace(/if \(typeof module[^\n]*\n/, "") + ";globalThis.E = { mathAnswer, convertUnits, timeAnswer, cannedReply, quickFact, fdAnswer, festivalAnswer, howTo, sportsAnswer, writeTask };");
 const F = JSON.parse(fs.readFileSync(__dirname + "/../knowledge/facts.json", "utf8"));
 let pass = 0, fail = 0; const fails = [];
 function t(name, got, want) {
@@ -252,6 +252,12 @@ t("india t20 wcs", E.sportsAnswer("how many t20 world cups has india won", F), /
 t("t20 2026", E.sportsAnswer("who won t20 world cup 2026", F), /^India won the 2026/);
 t("list of winners stays local", P.winnerAsk("list of ipl winners"), none);
 t("latest ipl winner goes online", !!P.winnerAsk("who won the latest ipl"), true);
+t("phrase hindi", P.phraseAnswer("translate good morning to hindi"), /सुप्रभात/);
+t("phrase telugu", P.phraseAnswer("how to say thank you in telugu"), /ధన్యవాదాలు/);
+t("translate sentence: honest", P.phraseAnswer("translate i am going to office to hindi"), /can't translate/);
+t("no phrase: capital", P.phraseAnswer("what is the capital of india"), none);
+t("leave letter", E.writeTask("write a leave letter for 2 days"), /Leave application for 2 days/);
+t("sick leave", E.writeTask("write a sick leave application"), /unwell/);
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fails.length) console.log("\n" + fails.join("\n"));
 process.exit(fail ? 1 : 0);
