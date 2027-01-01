@@ -1,0 +1,2 @@
+Pyodide 0.27.8 (https://pyodide.org), Mozilla Public License 2.0 (https://www.mozilla.org/MPL/2.0/).
+These files are unmodified copies from the pyodide npm package; the source is at https://github.com/pyodide/pyodide.

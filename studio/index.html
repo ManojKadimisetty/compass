@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="mono" data-mode="lightsout">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Studio · Compass</title>
+<style>
+  @font-face { font-family: "Schibsted Grotesk"; src: url(../fonts/sg400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Schibsted Grotesk"; src: url(../fonts/sg600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Geist Mono"; src: url(../fonts/gm400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+  :root, [data-mode="lightsout"] { --bg:#000; --panel:#050505; --surface:#0c0c0c; --surface-2:#161616; --line:#262626; --line-2:#1a1a1a; --text:#fff; --muted:#a3a3a3; --dim:#8c8c8c; }
+  [data-mode="dark"] { --bg:#09090b; --panel:#0c0c0e; --surface:#121215; --surface-2:#1c1c20; --line:#27272a; --line-2:#1c1c1f; --text:#fafafa; --muted:#a1a1aa; --dim:#8a8a93; }
+  [data-mode="dim"] { --bg:#15202b; --panel:#172430; --surface:#1c2a38; --surface-2:#22313f; --line:#38444d; --line-2:#2a3945; --text:#f7f9f9; --muted:#9aa6b2; --dim:#8b98a5; }
+  [data-mode="light"] { --bg:#fff; --panel:#f7f7f8; --surface:#fff; --surface-2:#f1f1f3; --line:#e1e1e5; --line-2:#ececef; --text:#0f1419; --muted:#5b6168; --dim:#667078; }
+  :root, [data-palette="mono"] { --accent: var(--text); --accent-ink: var(--bg); }
+  [data-palette="blue"] { --accent:#1d9bf0; --accent-ink:#fff; } [data-palette="yellow"] { --accent:#ffd400; --accent-ink:#0f1419; }
+  [data-palette="pink"] { --accent:#f91880; --accent-ink:#fff; } [data-palette="purple"] { --accent:#7856ff; --accent-ink:#fff; }
+  [data-palette="orange"] { --accent:#ff7a00; --accent-ink:#fff; } [data-palette="green"] { --accent:#00ba7c; --accent-ink:#fff; }
+  [data-palette="red"] { --accent:#f4212e; --accent-ink:#fff; } [data-palette="teal"] { --accent:#14b8a6; --accent-ink:#fff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.5 "Schibsted Grotesk", system-ui, sans-serif; display: grid; grid-template-rows: 52px 1fr; overflow: hidden; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  header { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+  header .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; text-decoration: none; color: var(--text); margin-right: 8px; }
+  header .logo { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+  .btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .sp { flex: 1; }
+  .status { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38vw; }
+  main { display: grid; grid-template-columns: 210px 1fr 40%; min-height: 0; }
+  aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+  aside h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 14px 12px 6px; font-weight: 600; }
+  .files { list-style: none; margin: 0; padding: 0 6px; overflow: auto; flex: 1; }
+  .files li { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 7px; cursor: pointer; color: var(--muted); }
+  .files li:hover { background: var(--surface-2); color: var(--text); }
+  .files li[aria-current="true"] { background: var(--surface-2); color: var(--text); }
+  .files li .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: "Geist Mono", ui-monospace, monospace; font-size: 12.5px; }
+  .files li .x { opacity: 0; border: 0; background: none; color: var(--dim); padding: 0 2px; }
+  .files li:hover .x { opacity: 1; }
+  .aside-actions { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .aside-actions .btn { flex: 1; justify-content: center; height: 30px; padding: 0 8px; font-size: 13px; }
+  #editor { min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
+  #editor .cm-editor { height: 100%; font-size: 13.5px; }
+  #editor .cm-scroller { font-family: "Geist Mono", ui-monospace, monospace; }
+  .side { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+  .tabs { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); }
+  .tab { border: 0; background: none; padding: 8px 10px; border-bottom: 2px solid transparent; color: var(--muted); }
+  .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .pane { min-height: 0; overflow: auto; }
+  pre#out { margin: 0; padding: 12px 14px; font: 12.5px/1.55 "Geist Mono", ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; }
+  pre#out .err { color: #ff6b6b; } pre#out .sys { color: var(--dim); }
+  iframe#preview { width: 100%; height: 100%; border: 0; background: #fff; display: block; }
+  .stdin { border-top: 1px solid var(--line); padding: 8px 10px 10px; }
+  .stdin label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); font-weight: 600; }
+  .stdin textarea { width: 100%; height: 64px; margin-top: 4px; resize: vertical; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: 12.5px/1.5 "Geist Mono", ui-monospace, monospace; }
+  .hint { color: var(--dim); font-size: 12px; margin-top: 4px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; grid-template-rows: auto 1fr 45%; } aside { display: none; } body.files-open aside { display: flex; position: fixed; inset: 52px 0 0 0; z-index: 9; } #editor { border-right: 0; border-bottom: 1px solid var(--line); } .status { display: none; } }
+  .mobile-only { display: none; } @media (max-width: 900px) { .mobile-only { display: inline-flex; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../" title="Back to Compass"><span class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></span>Code Studio</a>
+  <button class="btn mobile-only" id="filesBtn" aria-label="Files">Files</button>
+  <select class="btn" id="lang" aria-label="Language">
+    <option value="python">Python</option><option value="javascript">JavaScript</option><option value="html">HTML</option>
+  </select>
+  <button class="btn primary" id="run" title="Run (Ctrl+Enter)">▶ Run</button>
+  <button class="btn" id="stop" disabled title="Stop the running program">■ Stop</button>
+  <span class="status" id="status">Ready</span>
+  <span class="sp"></span>
+  <button class="btn" id="download" title="Download this file">Download</button>
+</header>
+<main>
+  <aside>
+    <h2>Files on this device</h2>
+    <ul class="files" id="files"></ul>
+    <div class="aside-actions">
+      <button class="btn" id="new">New</button>
+      <button class="btn" id="rename">Rename</button>
+      <label class="btn" style="cursor:pointer">Open…<input type="file" id="open" accept=".py,.js,.html,.htm,.txt,.css,.json" hidden></label>
+    </div>
+  </aside>
+  <div id="editor"></div>
+  <div class="side">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tabOut" aria-selected="true">Output</button>
+      <button class="tab" role="tab" id="tabPrev" aria-selected="false">Preview</button>
+      <span class="sp"></span>
+      <button class="tab" id="clear" title="Clear the output">Clear</button>
+    </div>
+    <div class="pane" id="paneOut"><pre id="out"></pre></div>
+    <div class="pane" id="panePrev" hidden><iframe id="preview" sandbox="allow-scripts allow-modals" title="Page preview"></iframe></div>
+    <div class="stdin" id="stdinBox">
+      <label for="stdin">Input</label>
+      <textarea id="stdin" placeholder="Lines here are read by input(), one per call"></textarea>
+      <div class="hint">Your code runs only in this browser. Nothing is sent anywhere.</div>
+    </div>
+  </div>
+</main>
+<script src="codemirror.bundle.js"></script>
+<script>
+"use strict";
+// ---------- Look and feel: same background and accent as Compass ----------
+const prefs = (() => { try { return JSON.parse(localStorage.getItem("compass.prefs") || "{}"); } catch { return {}; } })();
+document.documentElement.dataset.mode = prefs.mode || "lightsout";
+document.documentElement.dataset.palette = prefs.theme || "mono";
+const darkUI = (prefs.mode || "lightsout") !== "light";
+
+// ---------- Files, kept in this browser ----------
+const KEY = "compass.studio";
+const EXT = { python: "py", javascript: "js", html: "html" };
+const langOf = name => /\.py$/i.test(name) ? "python" : /\.m?js$/i.test(name) ? "javascript" : /\.html?$/i.test(name) ? "html" : "python";
+const STARTERS = {
+  "hello.py": 'name = input("What is your name? ")\nprint(f"Hello, {name}!")\n\n# EMI for a home loan\nP, rate, years = 4_000_000, 9.0, 25\nr, n = rate / 12 / 100, years * 12\nemi = P * r * (1 + r) ** n / ((1 + r) ** n - 1)\nprint(f"Monthly EMI: Rs {emi:,.0f}")\n',
+  "hello.js": 'const name = input() || "friend";\nconsole.log(`Hello, ${name}!`);\n\nconst squares = [1, 2, 3, 4, 5].map(n => n * n);\nconsole.log("Squares:", squares);\n',
+  "page.html": '<!DOCTYPE html>\n<html>\n<body style="font-family: system-ui; padding: 24px">\n  <h1>Hello from Code Studio</h1>\n  <button onclick="this.textContent = \'Clicked!\'">Click me</button>\n</body>\n</html>\n'
+};
+let state = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } })();
+if (!state || !state.files || !Object.keys(state.files).length) state = { files: { ...STARTERS }, current: "hello.py" };
+if (!state.files[state.current]) state.current = Object.keys(state.files)[0];
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { setStatus("Couldn't save: browser storage is full."); } };
+
+// ---------- Editor ----------
+const { EditorView, EditorState, Compartment, keymap, indentWithTab, basicSetup, python, javascript, html, oneDark } = window.CM;
+const langComp = new Compartment();
+const langExt = l => l === "python" ? python() : l === "javascript" ? javascript() : html();
+let saveTimer = null;
+const view = new EditorView({
+  parent: document.getElementById("editor"),
+  state: EditorState.create({
+    doc: state.files[state.current],
+    extensions: [basicSetup, keymap.of([indentWithTab, { key: "Mod-Enter", run: () => { run(); return true; } }]), langComp.of(langExt(langOf(state.current))), ...(darkUI ? [oneDark] : []),
+      EditorView.theme({ "&": { backgroundColor: "var(--bg)" }, ".cm-gutters": { backgroundColor: "var(--bg)", borderRight: "1px solid var(--line-2)" } }, { dark: darkUI }),
+      EditorView.updateListener.of(u => { if (u.docChanged) { state.files[state.current] = u.state.doc.toString(); clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); } })]
+  })
+});
+const $ = id => document.getElementById(id);
+function loadIntoEditor(name) {
+  state.files[state.current] = view.state.doc.toString();
+  state.current = name; save();
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: state.files[name] }, effects: langComp.reconfigure(langExt(langOf(name))) });
+  $("lang").value = langOf(name); renderFiles(); setPreviewVisible(langOf(name) === "html");
+}
+function renderFiles() {
+  const ul = $("files"); ul.innerHTML = "";
+  for (const name of Object.keys(state.files).sort()) {
+    const li = document.createElement("li"); li.setAttribute("aria-current", String(name === state.current)); li.tabIndex = 0;
+    const n = document.createElement("span"); n.className = "n"; n.textContent = name;
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "✕"; x.title = "Delete " + name; x.setAttribute("aria-label", "Delete " + name);
+    x.onclick = ev => { ev.stopPropagation(); if (Object.keys(state.files).length === 1) return setStatus("Keep at least one file."); if (!confirm(`Delete ${name}? This can't be undone.`)) return; delete state.files[name]; if (state.current === name) { state.current = Object.keys(state.files)[0]; view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: state.files[state.current] }, effects: langComp.reconfigure(langExt(langOf(state.current))) }); $("lang").value = langOf(state.current); } save(); renderFiles(); };
+    li.append(n, x); li.onclick = () => { loadIntoEditor(name); document.body.classList.remove("files-open"); };
+    li.onkeydown = e => { if (e.key === "Enter") li.onclick(); };
+    ul.append(li);
+  }
+}
+const uniq = base => { let n = base, i = 2; const [stem, ext] = base.split(/\.(?=[^.]+$)/); while (state.files[n]) n = `${stem}${i++}.${ext}`; return n; };
+$("new").onclick = () => { const l = $("lang").value; const name = uniq(`untitled.${EXT[l]}`); state.files[name] = ""; loadIntoEditor(name); view.focus(); };
+$("rename").onclick = () => {
+  const old = state.current; let name = (prompt("New file name", old) || "").trim();
+  if (!name || name === old) return; if (!/\.[a-z]+$/i.test(name)) name += "." + EXT[langOf(old)];
+  if (!/^[\w .-]+$/.test(name)) return setStatus("Use letters, numbers, spaces, dots, dashes or underscores.");
+  if (state.files[name]) return setStatus(`${name} already exists.`);
+  state.files[name] = view.state.doc.toString(); delete state.files[old]; state.current = name; save();
+  view.dispatch({ effects: langComp.reconfigure(langExt(langOf(name))) }); $("lang").value = langOf(name); renderFiles();
+};
+$("open").onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 2e6) return setStatus("That file is over 2 MB."); const name = uniq(f.name.replace(/[^\w .-]/g, "_")); state.files[name] = await f.text(); loadIntoEditor(name); e.target.value = ""; };
+$("download").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([view.state.doc.toString()], { type: "text/plain" })); a.download = state.current; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+$("lang").onchange = () => {   // switching language renames the file's extension
+  const l = $("lang").value, old = state.current; if (langOf(old) === l) return;
+  const name = uniq(old.replace(/\.[^.]+$/, "") + "." + EXT[l]); state.files[name] = view.state.doc.toString(); delete state.files[old]; state.current = name; save();
+  view.dispatch({ effects: langComp.reconfigure(langExt(l)) }); renderFiles(); setPreviewVisible(l === "html");
+};
+$("filesBtn").onclick = () => document.body.classList.toggle("files-open");
+
+// ---------- Output ----------
+const out = $("out");
+function print(text, cls) { const s = document.createElement("span"); if (cls) s.className = cls; s.textContent = text; out.append(s); if (out.textContent.length > 400000) out.firstChild.remove(); $("paneOut").scrollTop = $("paneOut").scrollHeight; }
+function setStatus(t) { $("status").textContent = t; }
+$("clear").onclick = () => { out.textContent = ""; };
+function setPreviewVisible(on) { $("tabPrev").hidden = !on; $("stdinBox").hidden = on; if (!on) selectTab("out"); }
+function selectTab(which) { const o = which === "out"; $("tabOut").setAttribute("aria-selected", o); $("tabPrev").setAttribute("aria-selected", !o); $("paneOut").hidden = !o; $("panePrev").hidden = o; }
+$("tabOut").onclick = () => selectTab("out"); $("tabPrev").onclick = () => selectTab("prev");
+
+// ---------- Running code ----------
+let pyWorker = null, pyReady = null, jsWorker = null, running = null, runTimer = null;
+function startPy() {
+  pyWorker = new Worker("py-worker.js");
+  setStatus("Loading Python (about 12 MB the first time, then from the browser cache)…");
+  pyReady = new Promise((res, rej) => {
+    pyWorker.onmessage = e => { const d = e.data; if (d.type === "ready") { setStatus(`Python ${d.version} ready`); res(); } else if (d.type === "fatal") { setStatus("Python couldn't start."); print(d.text + "\n", "err"); rej(); } else handle(d); };
+  });
+  pyReady.then(() => { pyWorker.onmessage = e => handle(e.data); }).catch(() => {});
+}
+function handle(d) {
+  if (d.type === "out") print(d.text);
+  else if (d.type === "err") print(d.text, "err");
+  else if (d.type === "done") finish(d);
+}
+function finish(d) {
+  clearInterval(runTimer); print(`\n${d.failed ? "Stopped with an error" : "Done"} in ${d.ms < 1000 ? d.ms + " ms" : (d.ms / 1000).toFixed(1) + " s"}\n`, "sys");
+  setStatus(d.failed ? "Finished with an error" : "Finished"); running = null; $("run").disabled = false; $("stop").disabled = true;
+}
+async function run() {
+  if (running) return;
+  const code = view.state.doc.toString(), l = langOf(state.current), stdin = $("stdin").value;
+  state.files[state.current] = code; save();
+  if (l === "html") { $("preview").srcdoc = code; selectTab("prev"); setStatus("Preview updated"); return; }
+  out.textContent && print("\n", "sys"); print(`▶ ${state.current}\n`, "sys");
+  running = l; $("run").disabled = true; $("stop").disabled = false;
+  const t0 = Date.now(); runTimer = setInterval(() => setStatus(`Running… ${Math.round((Date.now() - t0) / 1000)} s`), 1000);
+  if (l === "python") {
+    if (!pyWorker) startPy();
+    try { await pyReady; } catch { running = null; $("run").disabled = false; $("stop").disabled = true; clearInterval(runTimer); return; }
+    setStatus("Running…"); pyWorker.postMessage({ code, stdin });
+  } else {
+    if (!jsWorker) { jsWorker = new Worker("js-worker.js"); jsWorker.onmessage = e => { if (e.data.type !== "ready") handle(e.data); }; }
+    setStatus("Running…"); jsWorker.postMessage({ code, stdin });
+  }
+}
+$("run").onclick = run;
+$("stop").onclick = () => {   // ending the worker is the only sure way to stop an endless loop
+  if (!running) return;
+  if (running === "python") { pyWorker.terminate(); pyWorker = null; pyReady = null; } else { jsWorker.terminate(); jsWorker = null; }
+  clearInterval(runTimer); print("\n■ Stopped\n", "sys"); setStatus("Stopped. Python will reload on the next run."); running = null; $("run").disabled = false; $("stop").disabled = true;
+};
+
+// ---------- Start ----------
+$("lang").value = langOf(state.current); renderFiles(); setPreviewVisible(langOf(state.current) === "html");
+print("Code Studio runs Python (standard library), JavaScript and HTML in this browser. Press Ctrl+Enter to run.\n", "sys");
+</script>
+</body>
+</html>
