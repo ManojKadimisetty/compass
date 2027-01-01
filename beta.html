@@ -2943,7 +2943,7 @@ async function vaultUnlock(method, value, uid) {
 async function vaultLock() {
   if (V.mk) { await flushLocked(); await saveData(); }
   V.mk = null; V._mkRaw = null; V._uid = null; V.data = null; V.decoy = false; clearTimeout(V.idleT);
-  for (const c of chats) if (c.locked) { if (current && current.id === c.id) { current = null; showHome(); } c.msgs = []; c._open = false; c.title = "Locked chat"; }
+  for (const c of chats) if (c.locked) { if (current && current.id === c.id) { current = null; showHome(); } c.msgs = []; c._open = false; c._raw = null; c._pw = null; c.title = "Locked chat"; }
   renderHistory(); vaultBadge();
 }
 async function vaultWipe() {
@@ -2976,8 +2976,11 @@ async function unlockChatForever(c) {   // take the lock off: the chat goes back
   await saveData(); store.set("chats", chats); renderHistory();
 }
 async function encryptChat(c) {
-  const key = await chatKeyOf(c); if (!key) return;
-  const e = V.data.chats[c.id];
+  // with the vault open, use its copy of the chat key; with only the chat's password typed, use what that opened
+  const e = V.data && V.data.chats[c.id] && V.data.chats[c.id].key ? V.data.chats[c.id] : (c._raw && c._pw ? { key: b64(c._raw), password: c._pw, title: c.title } : null);
+  if (!e) return;
+  const key = await aesKeyFromRaw(unb64(e.key));
+  if (e !== (V.data && V.data.chats[c.id])) e.title = c.title;
   c.enc = await seal(key, enc.encode(JSON.stringify({ title: e.title, msgs: c.msgs })));
   // the chat's own password also opens it, so "forgot the vault" still leaves each chat reachable with its password
   const s = b64(rnd(16)), pk = await kdf(secretOf("chat", e.password, ""), s);
@@ -2990,9 +2993,9 @@ async function decryptChat(c, rawKey) {
   c.msgs = p.msgs; c.title = p.title; c._open = true; c._raw = rawKey;
 }
 async function openLockedWithPassword(c, pw) {
-  try { const pk = await kdf(secretOf("chat", pw, ""), c.wrapPw.salt); const raw = await unseal(pk, c.wrapPw.box); await decryptChat(c, raw); return true; } catch { return false; }
+  try { const pk = await kdf(secretOf("chat", pw, ""), c.wrapPw.salt); const raw = await unseal(pk, c.wrapPw.box); await decryptChat(c, raw); c._pw = pw; return true; } catch { return false; }
 }
-async function flushLocked() { for (const c of chats) if (c.locked && c._open && c._dirty && V.mk) await encryptChat(c); }
+async function flushLocked() { for (const c of chats) if (c.locked && c._open && c._dirty && (V.mk || (c._raw && c._pw))) await encryptChat(c); }
 async function vaultAfterOpen() {
   // add chats that ended while the vault was closed, then open every locked chat for this session
   for (const id of V.meta.pending || []) { const c = chats.find(x => x.id === id); if (c && !V.data.chats[id]) V.data.chats[id] = { title: c.title, password: newChatPassword(), added: Date.now() }; }
@@ -3016,7 +3019,7 @@ store.set = (k, v) => {
   if (k === "chats" && Array.isArray(v)) {
     v = v.map(c => c.locked ? { id: c.id, title: "Locked chat", locked: true, hidden: !!c.hidden, updated: c.updated, expires: c.expires, viewOnce: c.viewOnce, enc: c.enc, wrapPw: c.wrapPw, msgs: [] } : c);
     for (const c of chats) if (c.locked && c._open) { c._dirty = true; }
-    if (V.mk && chats.some(c => c._dirty)) setTimeout(async () => { await flushLocked(); _set("chats", chats.map(c => c.locked ? { id: c.id, title: "Locked chat", locked: true, hidden: !!c.hidden, updated: c.updated, expires: c.expires, viewOnce: c.viewOnce, enc: c.enc, wrapPw: c.wrapPw, msgs: [] } : c)); }, 50);
+    if (chats.some(c => c._dirty && (V.mk || (c._raw && c._pw)))) setTimeout(async () => { await flushLocked(); _set("chats", chats.map(c => c.locked ? { id: c.id, title: "Locked chat", locked: true, hidden: !!c.hidden, updated: c.updated, expires: c.expires, viewOnce: c.viewOnce, enc: c.enc, wrapPw: c.wrapPw, msgs: [] } : c)); }, 50);
   }
   _set(k, v);
 };
