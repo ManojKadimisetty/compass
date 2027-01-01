@@ -2363,7 +2363,8 @@ function ask(q) {
     return;
   }
   const LOCAL_FIRST = /\b(time|date|day|year|month|timezone|time ?zone|distance|how far|km|kms|miles|where am i|my location|mean|meaning|stand for|credit score|cibil)\b/i.test(q) && !/\b(news|headlines?|(?<!credit )score|who won|match|election|price|rate|weather)\b/i.test(q);
-  if (prefs.online && ONLINE_RE.test(q) && !LOCAL_FIRST) {
+  const PAST_SPORT = /\b(who won|winners?|champions?)\b/i.test(q) && /\b(19\d\d|20[01]\d|202[0-5])\b/.test(q);   // kept on the device
+  if (prefs.online && ONLINE_RE.test(q) && !LOCAL_FIRST && !PAST_SPORT) {
     setBubble("Looking this up online…", true);
     onlineAnswer(q).then(r => r ? replyLocal(r.text, "🌐 Online", r.sources) : toModel()).catch(toModel);
     return;
