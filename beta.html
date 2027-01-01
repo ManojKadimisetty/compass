@@ -202,6 +202,10 @@
   .mic { width: 32px; height: 32px; border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 8px; display: grid; place-items: center; }
   .mic:hover { color: var(--text); }
   .mic.on { background: #f4212e; border-color: #f4212e; color: #fff; animation: pulse 1.2s infinite; }
+  .mic.talk { margin-left: 6px; }
+  .mic.talk[data-state="listening"] { background: var(--accent, #1d9bf0); border-color: transparent; color: var(--accent-ink, #fff); animation: pulse 1.6s infinite; }
+  .mic.talk[data-state="speaking"] { background: var(--text); border-color: transparent; color: var(--bg); }
+  .mic.talk[data-state="thinking"] { border-color: var(--text); color: var(--text); }
   @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(244,33,46,.25); } }
   .c-hint { font-size: .76em; color: var(--dim); margin-left: 4px; }
   .send { margin-left: auto; width: 34px; height: 34px; border: 0; border-radius: 9px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
@@ -737,15 +741,16 @@ function sample(logits, recent, { temperature = 0.7, topK = 40, repPenalty = 1.1
 }
 
 // Generate an answer token by token. onToken(textSoFar) is called as text grows.
-function* answerStream(model, tok, question, opts = {}) {
+async function* answerStream(model, tok, question, opts = {}) {
   const sp = model.special;
   const prompt = [sp["<|user|>"], ...tok.encode(" " + question.trim()), sp["<|assistant|>"]];
   const maxNew = opts.maxNewTokens || 200;
   const room = model.cfg.block_size - maxNew;
   const ctx = prompt.slice(-Math.max(8, room));
   model.reset();
-  let logits;
-  for (const id of ctx) logits = model.step(id);
+  // the prompt: on the GPU, every token but the last is sent without waiting for its scores
+  for (const id of ctx.slice(0, -1)) { if (model.push) model.push(id); else model.step(id); }
+  let logits = await model.step(ctx[ctx.length - 1]);
   const all = ctx.slice(), out = [];
   for (let i = 0; i < maxNew && model.pos < model.cfg.block_size; i++) {
     // never repeat the same three-word sequence: stops loops like "Avul Pakir Avul Pakir ..."
@@ -755,19 +760,20 @@ function* answerStream(model, tok, question, opts = {}) {
     if (next === sp["<|endoftext|>"]) break;
     out.push(next); all.push(next);
     yield { ids: out.slice(), text: tok.decode(out) };
-    logits = model.step(next);
+    logits = await model.step(next);
   }
 }
 
 
 // Generate from a ready list of prompt ids (used with looked-up context).
-function* answerStreamIds(model, tok, promptIds, opts = {}) {
+async function* answerStreamIds(model, tok, promptIds, opts = {}) {
   const sp = model.special;
   const maxNew = opts.maxNewTokens || 160;
   const ctx = promptIds.slice(-Math.max(8, model.cfg.block_size - maxNew));
   model.reset();
-  let logits;
-  for (const id of ctx) logits = model.step(id);
+  // the prompt: on the GPU, every token but the last is sent without waiting for its scores
+  for (const id of ctx.slice(0, -1)) { if (model.push) model.push(id); else model.step(id); }
+  let logits = await model.step(ctx[ctx.length - 1]);
   const all = ctx.slice(), out = [];
   for (let i = 0; i < maxNew && model.pos < model.cfg.block_size; i++) {
     // never repeat the same three-word sequence: stops loops like "Avul Pakir Avul Pakir ..."
@@ -777,8 +783,215 @@ function* answerStreamIds(model, tok, promptIds, opts = {}) {
     if (next === sp["<|endoftext|>"]) break;
     out.push(next); all.push(next);
     yield { ids: out.slice(), text: tok.decode(out) };
-    logits = model.step(next);
+    logits = await model.step(next);
   }
+}
+
+// ---------------- WebGPU: the same model, run on the graphics chip (website v3.8) ----------------
+// Same weights, same maths as Model.step, but every layer runs as GPU compute shaders in one batch,
+// and only the final scores come back to the CPU. Used only after it has checked its own numbers
+// against the CPU version; otherwise Compass stays on the CPU.
+const GPU_WGSL = {
+  common: `
+fn i8at(w: u32, k: u32) -> f32 { return f32(bitcast<i32>(w << ((3u - k) * 8u)) >> 24u); }
+fn erf_(x: f32) -> f32 {
+  let s = sign(x); let a = abs(x);
+  let t = 1.0 / (1.0 + 0.3275911 * a);
+  let y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-a * a);
+  return s * y;
+}
+fn gelu_(x: f32) -> f32 { return 0.5 * x * (1.0 + erf_(x * 0.7071067811865476)); }`,
+  embed: `
+struct P { token: u32, pos: u32, c: u32, pad: u32 };
+@group(0) @binding(0) var<uniform> p: P;
+@group(0) @binding(1) var<storage, read> tokq: array<u32>;
+@group(0) @binding(2) var<storage, read> toks: array<f32>;
+@group(0) @binding(3) var<storage, read> posq: array<u32>;
+@group(0) @binding(4) var<storage, read> poss: array<f32>;
+@group(0) @binding(5) var<storage, read_write> x: array<f32>;
+@compute @workgroup_size(256) fn main(@builtin(global_invocation_id) g: vec3<u32>) {
+  let i = g.x; if (i >= p.c) { return; }
+  let a = p.token * p.c + i; let b = p.pos * p.c + i;
+  x[i] = i8at(tokq[a / 4u], a % 4u) * toks[p.token] + i8at(posq[b / 4u], b % 4u) * poss[p.pos];
+}`,
+  layernorm: `
+struct L { n: u32, a: u32, b: u32, c: u32 };
+@group(0) @binding(0) var<uniform> u: L;
+@group(0) @binding(1) var<storage, read> x: array<f32>;
+@group(0) @binding(2) var<storage, read> w: array<f32>;
+@group(0) @binding(3) var<storage, read> bb: array<f32>;
+@group(0) @binding(4) var<storage, read_write> o: array<f32>;
+var<workgroup> red: array<f32, 256>;
+@compute @workgroup_size(256) fn main(@builtin(local_invocation_id) l: vec3<u32>) {
+  let t = l.x; var s = 0.0;
+  for (var i = t; i < u.n; i += 256u) { s += x[i]; }
+  red[t] = s; workgroupBarrier();
+  for (var k = 128u; k > 0u; k >>= 1u) { if (t < k) { red[t] += red[t + k]; } workgroupBarrier(); }
+  let mean = red[0] / f32(u.n); workgroupBarrier();
+  var v = 0.0;
+  for (var i = t; i < u.n; i += 256u) { let d = x[i] - mean; v += d * d; }
+  red[t] = v; workgroupBarrier();
+  for (var k = 128u; k > 0u; k >>= 1u) { if (t < k) { red[t] += red[t + k]; } workgroupBarrier(); }
+  let inv = 1.0 / sqrt(red[0] / f32(u.n) + 1e-5);
+  for (var i = t; i < u.n; i += 256u) { o[i] = (x[i] - mean) * inv * w[i] + bb[i]; }
+}`,
+  // one workgroup per output row: 64 threads split the row, then add up. mode 0: out = Wx, 1: out += Wx, 2: out = gelu(Wx)
+  matvec: `
+struct M { rows: u32, cols: u32, mode: u32, pad: u32 };
+@group(0) @binding(0) var<uniform> u: M;
+@group(0) @binding(1) var<storage, read> q: array<u32>;
+@group(0) @binding(2) var<storage, read> s: array<f32>;
+@group(0) @binding(3) var<storage, read> v: array<f32>;
+@group(0) @binding(4) var<storage, read_write> o: array<f32>;
+var<workgroup> red: array<f32, 64>;
+@compute @workgroup_size(64) fn main(@builtin(workgroup_id) wg: vec3<u32>, @builtin(local_invocation_id) l: vec3<u32>) {
+  let r = wg.x + wg.y * 65535u; if (r >= u.rows) { return; }
+  let t = l.x; let words = u.cols / 4u; let base = r * words;
+  var acc = 0.0;
+  for (var k = t; k < words; k += 64u) {
+    let w = q[base + k]; let c = k * 4u;
+    acc += i8at(w, 0u) * v[c] + i8at(w, 1u) * v[c + 1u] + i8at(w, 2u) * v[c + 2u] + i8at(w, 3u) * v[c + 3u];
+  }
+  red[t] = acc; workgroupBarrier();
+  for (var k = 32u; k > 0u; k >>= 1u) { if (t < k) { red[t] += red[t + k]; } workgroupBarrier(); }
+  if (t == 0u) {
+    let y = red[0] * s[r];
+    if (u.mode == 1u) { o[r] = o[r] + y; } else if (u.mode == 2u) { o[r] = gelu_(y); } else { o[r] = y; }
+  }
+}`,
+  // one workgroup per head: store this position's key and value, then attend over every earlier position
+  attn: `
+struct A { pos: u32, c: u32, d: u32, pad: u32 };
+@group(0) @binding(0) var<uniform> p: A;
+@group(0) @binding(1) var<storage, read> qkv: array<f32>;
+@group(0) @binding(2) var<storage, read_write> K: array<f32>;
+@group(0) @binding(3) var<storage, read_write> V: array<f32>;
+@group(0) @binding(4) var<storage, read_write> att: array<f32>;
+var<workgroup> sc: array<f32, 1024>;
+var<workgroup> red: array<f32, 64>;
+@compute @workgroup_size(64) fn main(@builtin(workgroup_id) wg: vec3<u32>, @builtin(local_invocation_id) l: vec3<u32>) {
+  let h = wg.x; let t = l.x; let C = p.c; let D = p.d; let qo = h * D; let P = p.pos;
+  for (var d = t; d < D; d += 64u) { K[P * C + qo + d] = qkv[C + qo + d]; V[P * C + qo + d] = qkv[2u * C + qo + d]; }
+  storageBarrier(); workgroupBarrier();
+  let scale = 1.0 / sqrt(f32(D));
+  var mx = -3.0e38;
+  for (var j = t; j <= P; j += 64u) {
+    var s = 0.0; let ko = j * C + qo;
+    for (var d = 0u; d < D; d++) { s += qkv[qo + d] * K[ko + d]; }
+    s *= scale; sc[j] = s; mx = max(mx, s);
+  }
+  red[t] = mx; workgroupBarrier();
+  for (var k = 32u; k > 0u; k >>= 1u) { if (t < k) { red[t] = max(red[t], red[t + k]); } workgroupBarrier(); }
+  let m = red[0]; workgroupBarrier();
+  var sum = 0.0;
+  for (var j = t; j <= P; j += 64u) { let e = exp(sc[j] - m); sc[j] = e; sum += e; }
+  red[t] = sum; workgroupBarrier();
+  for (var k = 32u; k > 0u; k >>= 1u) { if (t < k) { red[t] += red[t + k]; } workgroupBarrier(); }
+  let total = red[0]; workgroupBarrier();
+  for (var d = t; d < D; d += 64u) {
+    var a = 0.0;
+    for (var j = 0u; j <= P; j++) { a += sc[j] * V[j * C + qo + d]; }
+    att[qo + d] = a / total;
+  }
+}`
+};
+class GpuModel {
+  static async create(cpu) {
+    if (typeof navigator === "undefined" || !navigator.gpu) return null;
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+    if (!adapter) return null;
+    const need = 20 * 1024 * 1024;
+    if (adapter.limits.maxStorageBufferBindingSize < need) return null;
+    const device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, 256 * 1024 * 1024), maxBufferSize: Math.min(adapter.limits.maxBufferSize, 256 * 1024 * 1024) } });
+    const g = new GpuModel(cpu, device, adapter);
+    await g.build();
+    return g;
+  }
+  constructor(cpu, device, adapter) {
+    this.cpu = cpu; this.device = device; this.cfg = cpu.cfg; this.vocabSize = cpu.vocabSize; this.special = cpu.special;
+    this.name = (adapter.info && (adapter.info.description || adapter.info.vendor)) || "GPU";
+    this.pos = 0;
+  }
+  buf(data, usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST) {
+    const size = Math.max(16, Math.ceil(data.byteLength / 16) * 16);
+    const b = this.device.createBuffer({ size, usage, mappedAtCreation: true });
+    new Uint8Array(b.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+    b.unmap(); return b;
+  }
+  empty(bytes, usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST) { return this.device.createBuffer({ size: Math.max(16, Math.ceil(bytes / 16) * 16), usage }); }
+  uni(arr) { return this.buf(new Uint32Array(arr), GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST); }
+  pipe(name) { return this.device.createComputePipeline({ layout: "auto", compute: { module: this.device.createShaderModule({ code: GPU_WGSL.common + GPU_WGSL[name] }), entryPoint: "main" } }); }
+  group(pipe, bufs) { return this.device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: bufs.map((b, i) => ({ binding: i, resource: { buffer: b } })) }); }
+  async build() {
+    const { n_layer, n_head, n_embd: C, block_size } = this.cfg, t = this.cpu.t, D = C / n_head;
+    this.P = { embed: this.pipe("embed"), ln: this.pipe("layernorm"), mv: this.pipe("matvec"), attn: this.pipe("attn") };
+    const W = {};
+    const mat = name => { const m = t[name]; return W[name] || (W[name] = { q: this.buf(new Uint32Array(m.q.buffer, m.q.byteOffset, m.q.byteLength / 4)), s: this.buf(m.s), rows: m.rows, cols: m.cols }); };
+    const vec = name => W[name] || (W[name] = this.buf(t[name]));
+    this.params = this.uni([0, 0, C, 0]);
+    this.attnP = this.uni([0, C, D, 0]);
+    const x = this.empty(C * 4), h = this.empty(C * 4), qkv = this.empty(3 * C * 4), att = this.empty(C * 4), fc = this.empty(4 * C * 4);
+    this.logits = this.empty(this.vocabSize * 4);
+    this.read = this.device.createBuffer({ size: this.vocabSize * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const ops = [];
+    const tok = mat("tok_emb.weight"), pe = mat("pos_emb.weight");
+    ops.push([this.P.embed, this.group(this.P.embed, [this.params, tok.q, tok.s, pe.q, pe.s, x]), [Math.ceil(C / 256), 1]]);
+    const lnU = this.uni([C, 0, 0, 0]);
+    const ln = (w, b, i, o) => ops.push([this.P.ln, this.group(this.P.ln, [lnU, i, vec(w), vec(b), o]), [1, 1]]);
+    const mv = (name, i, o, mode) => { const m = mat(name); const rows = m.rows; ops.push([this.P.mv, this.group(this.P.mv, [this.uni([rows, m.cols, mode, 0]), m.q, m.s, i, o]), [Math.min(rows, 65535), Math.ceil(rows / 65535)]]); };
+    this.K = []; this.V = [];
+    for (let l = 0; l < n_layer; l++) {
+      const pre = `blocks.${l}.`;
+      const K = this.empty(block_size * C * 4), V = this.empty(block_size * C * 4); this.K.push(K); this.V.push(V);
+      ln(pre + "ln1.weight", pre + "ln1.bias", x, h);
+      mv(pre + "attn.qkv.weight", h, qkv, 0);
+      ops.push([this.P.attn, this.group(this.P.attn, [this.attnP, qkv, K, V, att]), [n_head, 1]]);
+      mv(pre + "attn.proj.weight", att, x, 1);
+      ln(pre + "ln2.weight", pre + "ln2.bias", x, h);
+      mv(pre + "mlp.fc.weight", h, fc, 2);
+      mv(pre + "mlp.proj.weight", fc, x, 1);
+    }
+    ln("ln_f.weight", "ln_f.bias", x, h);
+    mv("tok_emb.weight", h, this.logits, 0);
+    this.ops = ops;
+    await this.device.queue.onSubmittedWorkDone();
+  }
+  reset() { this.pos = 0; }   // the key/value cache is simply overwritten from position 0
+  encode(token, readBack) {
+    if (this.pos >= this.cfg.block_size) throw new Error("context full");
+    const q = this.device.queue;
+    q.writeBuffer(this.params, 0, new Uint32Array([token, this.pos, this.cfg.n_embd, 0]));
+    q.writeBuffer(this.attnP, 0, new Uint32Array([this.pos, this.cfg.n_embd, this.cfg.n_embd / this.cfg.n_head, 0]));
+    const enc = this.device.createCommandEncoder();
+    const pass = enc.beginComputePass();
+    for (const [p, g, [wx, wy]] of this.ops) { pass.setPipeline(p); pass.setBindGroup(0, g); pass.dispatchWorkgroups(wx, wy); }
+    pass.end();
+    if (readBack) enc.copyBufferToBuffer(this.logits, 0, this.read, 0, this.vocabSize * 4);
+    q.submit([enc.finish()]);
+    this.pos++;
+  }
+  // feed a token without waiting (used for the prompt); only the last one needs its scores back
+  push(token) { this.encode(token, false); }
+  async step(token) {
+    this.encode(token, true);
+    await this.read.mapAsync(GPUMapMode.READ);
+    const out = new Float32Array(this.read.getMappedRange().slice(0));
+    this.read.unmap();
+    return out;
+  }
+}
+// Check the GPU against the CPU on a short prompt; use it only if the numbers agree
+async function gpuCheck(cpu, gpu, ids) {
+  cpu.reset(); gpu.reset();
+  let worst = 0, sameTop = true, a, b;
+  for (const id of ids) {
+    a = cpu.step(id); b = await gpu.step(id);
+    let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i]));
+    worst = Math.max(worst, m);
+    if (a.indexOf(Math.max(...a)) !== b.indexOf(Math.max(...b))) sameTop = false;
+  }
+  cpu.reset(); gpu.reset();
+  return { worst, sameTop, ok: sameTop && worst < 0.05 };
 }
 
 // ---------------- Knowledge lookup (same rules as the Kaggle notebooks) ----------------
@@ -1966,7 +2179,25 @@ async function load() {
   let params = 0;
   for (const e of man.tensors) params += e.shape.reduce((a, b) => a * b, 1);
   postMessage({ type: "ready", params, layers: man.config.n_layer, version: man.version || "", lookup: hasK, history: HIST });
+  GPU_READY = initGpu();
   loadExtras();
+}
+// The graphics chip (WebGPU), when the browser has one and it gives the same numbers as the CPU
+let GPU = null, GPU_OFF = false, GPU_READY = Promise.resolve();
+const M = () => (!GPU_OFF && GPU) || model;
+async function initGpu() {
+  try {
+    const g = await GpuModel.create(model);
+    if (!g) return postMessage({ type: "engine", gpu: false, why: "This browser doesn't offer WebGPU here, so Compass runs on the CPU." });
+    const ids = tok.encode(" What is the capital of France, and why is it famous?").slice(0, 12);
+    const chk = await gpuCheck(model, g, ids);
+    if (!chk.ok) return postMessage({ type: "engine", gpu: false, why: "The graphics chip's answers didn't match the CPU closely enough, so Compass stays on the CPU.", worst: chk.worst });
+    model.reset(); let t0 = performance.now(); for (const id of ids) model.step(id); const cpuMs = (performance.now() - t0) / ids.length;
+    g.reset(); t0 = performance.now(); for (const id of ids) await g.step(id); const gpuMs = (performance.now() - t0) / ids.length;
+    model.reset(); g.reset();
+    if (gpuMs < cpuMs) GPU = g;
+    postMessage({ type: "engine", gpu: !!GPU, name: g.name, cpuMs, gpuMs, worst: chk.worst });
+  } catch (err) { postMessage({ type: "engine", gpu: false, why: "WebGPU couldn't start: " + (err && err.message || err) }); }
 }
 const SMALLTALK = /^(hi|hello|hey|thanks|thank you|good (morning|evening|night)|who are you|what('?s| is) your name|who (made|created|built|trained) you|are you |what can you do|how do you work|can i trust|why are you called)/i;
 const wiki = t => "https://simple.wikipedia.org/wiki/" + encodeURIComponent(t.replace(/ /g, "_"));
@@ -2046,7 +2277,7 @@ async function ask(q, hist) {
   if (TASKS && isTask(q)) {
     const ids = buildPrompt(tok, model, q, "", 220, hist);
     let last = "", t0 = performance.now(), n = 0;
-    for (const s of answerStreamIds(model, tok, ids, { maxNewTokens: 220, temperature: 0.2 })) {
+    for await (const s of answerStreamIds((await GPU_READY, M()), tok, ids, { maxNewTokens: 220, temperature: 0.2 })) {
       last = s.text;
       if (++n % 2 === 0) await tick();
       if (stopFlag) break;
@@ -2097,7 +2328,7 @@ async function ask(q, hist) {
   const ctx = mine.length ? mine.map(d => d.doc.replace(/\\.[a-z0-9]+$/i, "") + ": " + d.text.replace(/\\n/g, " ")).join("\\n") : contextOf(docs);
   const ids = buildPrompt(tok, model, q, ctx, 160, hist);
   let last = "", t0 = performance.now(), n = 0;
-  for (const s of answerStreamIds(model, tok, ids, { maxNewTokens: 160, temperature: 0.25 })) {
+  for await (const s of answerStreamIds((await GPU_READY, M()), tok, ids, { maxNewTokens: 160, temperature: 0.25 })) {
     last = s.text;
     if (++n % 2 === 0) await tick();
     if (stopFlag) break;
@@ -2117,6 +2348,7 @@ async function ask(q, hist) {
 }
 onmessage = async (e) => {
   if (e.data.type === "stop") { stopFlag = true; return; }
+  if (e.data.type === "engine") { await GPU_READY; GPU_OFF = !e.data.gpu; return; }
   if (e.data.type === "docs") { const ps = (e.data.docs || []).flatMap(d => splitPassages(d.name, d.text)); DOCS = ps.length ? new DocIndex(ps) : null; return; }
   if (e.data.type !== "ask") return;
   stopFlag = false; FIXED = null;
@@ -2378,7 +2610,7 @@ function replyLocal(text, kind, sources) {
   addExtras(rec); current.msgs.push(rec); store.set("chats", chats); saveChatFile(current); memCount();
   if (typeof vaultSuggest === "function") { const lastQ = current.msgs.slice().reverse().find(m => m.role === "user"); if (lastQ) vaultSuggest(lastQ.text); }
   pendingSafety = null; busy = false; bubble = null; updateSend(); input.focus();
-  if (prefs.voice === "on") speak(text);
+  _speakIfWanted(text);
 }
 function memCount() { const el = $("memCount"); if (el) el.textContent = memory.facts.length || ""; if (typeof renderContext === "function") renderContext(); }
 worker.onmessage = (e) => {
@@ -2394,6 +2626,11 @@ worker.onmessage = (e) => {
     if (d.params) $("aboutSize").textContent = `${d.params < 1e6 ? "under 1" : "about " + Math.round(d.params / 1e6)} million parameters (${d.layers} transformer layers)`;
     ready = true; $("dot").classList.add("on"); $("statusText").textContent = "Compass is ready";
     document.querySelector(".loader")?.remove(); input.disabled = false; input.focus(); updateSend();
+  } else if (d.type === "engine") {
+    window.__engine = d;
+    const s = $("statusText"); if (s) s.title = d.gpu ? `Running on the graphics chip (${d.name}): about ${Math.round(1000 / d.gpuMs)} word pieces a second, ${Math.round(d.cpuMs / d.gpuMs)}× faster than the CPU` : (d.why || "Running on the CPU");
+    if (d.gpu && prefs.gpu === false) worker.postMessage({ type: "engine", gpu: false });
+    if (typeof renderContext === "function") renderContext();
   } else if (d.type === "error") {
     $("statusText").textContent = "Couldn't load Compass";
     if ($("loadText")) $("loadText").textContent = "Couldn't load Compass: " + d.message;
@@ -2409,7 +2646,7 @@ worker.onmessage = (e) => {
       if (typeof vaultSuggest === "function") { const lastQ = current.msgs.slice().reverse().find(m => m.role === "user"); if (lastQ) vaultSuggest(lastQ.text); }
       pendingSafety = null;
       busy = false; bubble = null; updateSend(); input.focus();
-      if (prefs.voice === "on" && !d.stopped) speak(text);
+      if (!d.stopped) _speakIfWanted(text);
     }
   }
 };
@@ -2745,22 +2982,44 @@ function historyFor(chat) {
   return out.slice(-4);
 }
 
-/* ---------- Voice: speak a question, hear the answer, simple voice commands ---------- */
-let lastSpoken = "";
-function stopSpeaking() { try { speechSynthesis.cancel(); } catch {} }
-function speak(text) {
-  if (!("speechSynthesis" in window) || !text) return;
-  stopSpeaking(); lastSpoken = text;
-  const u = new SpeechSynthesisUtterance(text.replace(/\s+/g, " ").slice(0, 1500));
+/* ---------- Voice 2 (website v3.8): talk hands-free and interrupt Compass any time ----------
+   Tap 🎙 to ask one question by voice. Tap the headphones for Talk mode: Compass listens, answers out loud,
+   and listens again. Start speaking while it talks and it stops to hear you.
+   Privacy: where the browser can turn speech into text on this device, Compass uses that. Where it can't
+   (Chrome and Edge send the sound to Google or Microsoft), Compass asks once before using the microphone. */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = $("mic");
+let voiceLocal = false;            // true when speech is turned into text on this device
+let speakingText = "", speakQueue = [], talkOn = false, talkRec = null, oneRec = null;
+function stopSpeaking() { speakQueue = []; speakingText = ""; try { speechSynthesis.cancel(); } catch {} }
+function isSpeaking() { try { return speechSynthesis.speaking || speakQueue.length > 0; } catch { return false; } }
+function pickVoice(u) {
   const vs = speechSynthesis.getVoices();
   u.voice = vs.find(v => v.lang === "en-IN") || vs.find(v => /^en[-_]/i.test(v.lang)) || null;
   u.lang = u.voice ? u.voice.lang : "en-IN"; u.rate = 1;
+}
+// Speak sentence by sentence: it starts sooner, and an interruption stops it at once
+function speak(text) {
+  if (!("speechSynthesis" in window) || !text) return;
+  stopSpeaking(); lastSpoken = text;
+  speakQueue = String(text).replace(/\s+/g, " ").slice(0, 2500).match(/[^.!?\n]+[.!?]*\s*/g) || [text];
+  speakNext();
+}
+function speakNext() {
+  const part = speakQueue.shift();
+  if (!part) { speakingText = ""; if (talkOn) setTalkState("listening"); return; }
+  speakingText = part;
+  const u = new SpeechSynthesisUtterance(part); pickVoice(u);
+  u.onend = u.onerror = () => { if (speakingText === part) speakNext(); };
+  if (talkOn) setTalkState("speaking");
   speechSynthesis.speak(u);
 }
+let lastSpoken = "";
 function lastAnswer() { const m = current && current.msgs.filter(x => x.role === "assistant").pop(); return m ? m.text : lastSpoken; }
 const COMMANDS = [
   [/^(start (a )?)?new chat$|^clear( the)? chat$/, () => newChat()],
-  [/^(stop|cancel|be quiet|stop talking|stop reading)$/, () => { stopSpeaking(); if (busy) worker.postMessage({ type: "stop" }); }],
+  [/^(stop|cancel|be quiet|stop talking|stop reading|quiet)$/, () => { stopSpeaking(); if (busy) worker.postMessage({ type: "stop" }); }],
+  [/^(stop|end|exit|close) (talk|talking|conversation|voice) ?(mode)?$|^(bye|goodbye)( compass)?$/, () => { stopSpeaking(); talkStop(); }],
   [/^(switch to |turn on )?dark mode$/, () => { prefs.mode = "dark"; applyPrefs(); }],
   [/^(switch to |turn on )?(lights out|black mode)$/, () => { prefs.mode = "lightsout"; applyPrefs(); }],
   [/^(switch to |turn on )?dim mode$/, () => { prefs.mode = "dim"; applyPrefs(); }],
@@ -2772,33 +3031,110 @@ function voiceCommand(text) {
   const c = COMMANDS.find(([re]) => re.test(t)); if (!c) return false;
   c[1](); return true;
 }
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const mic = $("mic");
+// The microphone also hears Compass's own voice; words that match what it is saying are not an interruption
+function isEcho(heard) {
+  const w = String(heard).toLowerCase().match(/[a-z0-9']+/g) || []; if (!w.length) return true;
+  const said = new Set((speakingText + " " + (speakQueue[0] || "")).toLowerCase().match(/[a-z0-9']+/g) || []);
+  return w.filter(x => said.has(x)).length / w.length > 0.6;
+}
+async function voiceReady() {
+  // 1) speech to text on this device, where the browser offers it (newer Chrome)
+  try {
+    if (SR && typeof SR.available === "function") {
+      const opt = { langs: ["en-IN"], processLocally: true };
+      let st = await SR.available(opt);
+      if (st !== "available") { opt.langs = ["en-US"]; st = await SR.available(opt); }
+      if (st === "downloadable" || st === "downloading") { $("statusText").textContent = "Getting voice typing ready on this device…"; if (await SR.install(opt)) st = "available"; }
+      if (st === "available") { voiceLocal = opt.langs[0]; return true; }
+    }
+  } catch (e) {}
+  // 2) otherwise the browser's online service: ask once
+  if (prefs.voiceCloudOk) return true;
+  const ok = confirm("Voice typing in this browser sends the sound of your voice to " + (/Edg\//.test(navigator.userAgent) ? "Microsoft" : "Google") + " to turn it into text. Compass itself never keeps or sends the audio, and your chats stay on this device.\n\nUse voice anyway?\n(You can always type instead.)");
+  if (ok) { prefs.voiceCloudOk = true; store.set("prefs", prefs); }
+  return ok;
+}
+function makeRec(continuous) {
+  const r = new SR();
+  r.lang = voiceLocal || "en-IN"; r.interimResults = true; r.maxAlternatives = 1; r.continuous = continuous;
+  if (voiceLocal) try { r.processLocally = true; } catch (e) {}
+  r.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { $("statusText").textContent = "Microphone is blocked for this page"; talkStop(); } };
+  return r;
+}
+// One question by voice
+function micOnce() {
+  if (oneRec) { oneRec.stop(); return; }
+  stopSpeaking();
+  oneRec = makeRec(false);
+  const before = input.value; let finalText = "";
+  mic.classList.add("on"); mic.setAttribute("aria-label", "Stop listening");
+  oneRec.onresult = (e) => {
+    let interim = ""; finalText = "";
+    for (const r of e.results) (r.isFinal ? (finalText += r[0].transcript) : (interim += r[0].transcript));
+    input.value = (before ? before + " " : "") + (finalText || interim); autosize(); updateSend();
+  };
+  oneRec.onend = () => {
+    mic.classList.remove("on"); mic.setAttribute("aria-label", "Speak"); oneRec = null;
+    const said = finalText.trim(); if (!said) return;
+    if (voiceCommand(said)) { input.value = before; autosize(); updateSend(); return; }
+    if (!busy) ask(input.value);
+  };
+  oneRec.start();
+}
+// Talk mode: listen, answer aloud, listen again; speaking over Compass interrupts it
+function setTalkState(s) {
+  const b = $("talkBtn"); if (!b) return;
+  b.dataset.state = talkOn ? s : "off";
+  b.title = !talkOn ? "Talk mode: talk hands-free, and interrupt any time" : s === "speaking" ? "Compass is talking. Start speaking to interrupt" : s === "thinking" ? "Compass is thinking" : "Listening… (say \"stop talk mode\" to end)";
+  $("statusText").textContent = !talkOn ? $("statusText").textContent : s === "speaking" ? "Talking · speak to interrupt" : s === "thinking" ? "Thinking…" : "Listening…";
+}
+function talkStart() {
+  talkOn = true; document.body.classList.add("talking"); setTalkState("listening");
+  talkListen();
+}
+function talkStop() {
+  talkOn = false; document.body.classList.remove("talking");
+  if (talkRec) { const r = talkRec; talkRec = null; try { r.abort(); } catch (e) {} }
+  setTalkState("off"); $("statusText").textContent = "Ready";
+}
+function talkListen() {
+  if (!talkOn || talkRec) return;
+  const r = talkRec = makeRec(true);
+  let pending = "";
+  r.onresult = (e) => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const res = e.results[i], text = res[0].transcript.trim();
+      if (!text) continue;
+      if (isSpeaking() && isEcho(text)) continue;          // Compass hearing itself
+      if (isSpeaking() && text.split(/\s+/).length >= 2) stopSpeaking();   // the user spoke over it: stop and listen
+      if (!res.isFinal) { input.value = (pending + " " + text).trim(); autosize(); updateSend(); continue; }
+      pending = (pending + " " + text).trim();
+    }
+    if (pending) {
+      const said = pending; pending = "";
+      input.value = ""; autosize(); updateSend();
+      if (voiceCommand(said)) { if (talkOn) setTalkState("listening"); return; }
+      if (busy) worker.postMessage({ type: "stop" });          // a new question replaces the one still being answered
+      setTalkState("thinking");
+      const go = () => busy ? setTimeout(go, 150) : ask(said);
+      go();
+    }
+  };
+  r.onend = () => { if (talkRec === r) talkRec = null; if (talkOn) setTimeout(talkListen, 250); };   // browsers stop listening after a while; start again
+  try { r.start(); } catch (e) { talkRec = null; }
+}
 if (SR) {
   mic.hidden = false;
-  let rec = null;
-  mic.onclick = () => {
-    if (rec) { rec.stop(); return; }
-    stopSpeaking();
-    rec = new SR(); rec.lang = "en-IN"; rec.interimResults = true; rec.maxAlternatives = 1;
-    const before = input.value;
-    mic.classList.add("on"); mic.textContent = "⏺"; mic.setAttribute("aria-label", "Stop listening");
-    let finalText = "";
-    rec.onresult = (e) => {
-      let interim = ""; finalText = "";
-      for (const r of e.results) (r.isFinal ? (finalText += r[0].transcript) : (interim += r[0].transcript));
-      input.value = (before ? before + " " : "") + (finalText || interim); autosize(); updateSend();
-    };
-    rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") $("statusText").textContent = "Microphone is blocked for this page"; };
-    rec.onend = () => {
-      mic.classList.remove("on"); mic.textContent = "🎤"; mic.setAttribute("aria-label", "Speak"); rec = null;
-      const said = finalText.trim(); if (!said) return;
-      if (voiceCommand(said)) { input.value = before; autosize(); updateSend(); return; }
-      if (!busy) ask(input.value);
-    };
-    rec.start();
-  };
+  mic.onclick = async () => { if (oneRec) return micOnce(); if (talkOn) talkStop(); if (await voiceReady()) micOnce(); };
+  const talk = document.createElement("button");
+  talk.className = "mic talk"; talk.id = "talkBtn"; talk.dataset.state = "off";
+  talk.setAttribute("aria-label", "Talk mode"); talk.title = "Talk mode: talk hands-free, and interrupt any time";
+  talk.innerHTML = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>';
+  mic.after(talk);
+  talk.onclick = async () => { if (talkOn) return talkStop(); if (await voiceReady()) talkStart(); };
 }
+// In Talk mode every answer is read aloud, even when "read answers aloud" is off
+const _speakIfWanted = (text) => { if (talkOn) speak(text); else _speakIfWanted(text); };
 $("newBtn").onclick = () => { newChat(); document.body.classList.remove("side-open"); };
 $("themeBtn").onclick = $("themeBtn2").onclick = () => $("themes").showModal();
 $("aboutBtn").onclick = () => $("about").showModal();
