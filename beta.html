@@ -3597,8 +3597,8 @@ async function officeHolder(ask) {
     }
   }
   if (!holders.length) return null;
-  const names = await wdLabels(holders.map(h => h.id));
-  const list = holders.map(h => ({ name: names[h.id] && names[h.id].name, desc: names[h.id] && names[h.id].desc, since: wdTime(h.since), id: h.id })).filter(h => h.name);
+  const labels = await wdLabels(holders.map(h => h.id));
+  const list = holders.map(h => ({ name: labels[h.id] && labels[h.id].name, desc: labels[h.id] && labels[h.id].desc, since: wdTime(h.since), id: h.id })).filter(h => h.name);
   if (!list.length) return null;
   const top = list[0];
   const roleShown = role.replace(/^(ceo|md|rbi)\b/, s => s.toUpperCase());
