@@ -1095,7 +1095,8 @@ const CANNED = [
     "I'm doing well, thanks for asking! What would you like to know?"],
   [/^\s*(thanks?|thank you|thx|ty|great|awesome|nice|cool|ok(ay)?|good job|well done)\b[\s\S]{0,30}$/i,
     "You're welcome! Ask me anything else."],
-  [/^\s*(bye|goodbye|see you|good night|gn)\b/i,
+  [/^\s*(good night|gn|goodnight)\b/i, "Good night! Sleep well."],
+  [/^\s*(bye|goodbye|see you)\b/i,
     "Goodbye! Come back any time."],
   [/^\s*good morning\b/i, "Good morning! What would you like to know today?"],
   [/\b(you are|you're|ur|u r|you r|compass is|this is) (so |really |very )?(useless|stupid|dumb|bad|the worst|worst|rubbish|hopeless|wrong|pathetic|waste)\b|\bworst (ai|bot|answers?|app)\b|\bgiving (the )?(worst|bad|wrong) (answers?|responses?)\b/i,
@@ -1423,7 +1424,8 @@ function fmtNum(v) {
   return (+v.toPrecision(4)).toString();
 }
 function convertUnits(q) {
-  const s = q.toLowerCase().replace(/,(?=\d{3})/g, "").replace(/[?]/g, "").trim();
+  const s = q.toLowerCase().replace(/,(?=\d{3})/g, "").replace(/[?]/g, "").trim()
+    .replace(/\b(?:degrees?|deg)\s+(?=celsius|centigrade|fahrenheit|kelvin|c\b|f\b)/g, "").replace(/\b(?:degrees?|deg)\b(?=\s+(?:to|in|into)\b)/g, "celsius");
   // height like "5 feet 8 inches in cm" or 5'8"
   const fi = s.match(/^(?:convert\s+|what is\s+)?(\d+)\s*(?:feet|foot|ft|')\s*(?:and\s+)?(\d+(?:\.\d+)?)\s*(?:inches|inch|in|")?\s+(?:to|in|into|=)\s+(cm|centimet(?:er|re)s?|m|met(?:er|re)s?)$/);
   if (fi) { const cm = (+fi[1] * 12 + +fi[2]) * 2.54; return /^c/.test(fi[3]) ? `${fi[1]} ft ${fi[2]} in = ${(Math.round(cm * 10) / 10)} cm` : `${fi[1]} ft ${fi[2]} in = ${(Math.round(cm) / 100).toFixed(2)} m`; }
@@ -1530,19 +1532,19 @@ function mathAnswer(q) {
   let expr;
   if (pct) expr = `(${pct[1]}/100)*${pct[2]}`;
   else {
-    expr = s.replace(/square\s+root\s+of\s+(\d+(?:\.\d+)?)/g, "Math.sqrt($1)").replace(/√\s*(\d+(?:\.\d+)?)/g, "Math.sqrt($1)")
+    expr = s.replace(/cube\s+root\s+of\s+(\d+(?:\.\d+)?)/g, "Math.cbrt($1)").replace(/square\s+root\s+of\s+(\d+(?:\.\d+)?)/g, "Math.sqrt($1)").replace(/√\s*(\d+(?:\.\d+)?)/g, "Math.sqrt($1)")
       .replace(/(\d+(?:\.\d+)?)\s+squared/g, "($1**2)").replace(/(\d+(?:\.\d+)?)\s+cubed/g, "($1**3)")
       .replace(/\bplus\b/g, "+").replace(/\bminus\b/g, "-").replace(/\b(?:times|multiplied\s+by|into)\b/g, "*")
       .replace(/\bdivided\s+by\b/g, "/").replace(/[×x](?=\s*[\d(])/g, "*").replace(/÷/g, "/").replace(/\^/g, "**")
       .replace(/\bmod(?:ulo)?\b/g, "%").replace(/\s*(?:to the power(?: of)?|raised to(?: the power(?: of)?)?|power)\s*/g, "**");
   }
-  const check = expr.replace(/Math\.sqrt/g, "");
-  if (!/\d/.test(check) || !/^[\d\s+\-*/%().]+$/.test(check) || !/[+\-*/%]|Math\.sqrt|\*\*/.test(expr)) return null;
+  const check = expr.replace(/Math\.(sqrt|cbrt)/g, "");
+  if (!/\d/.test(check) || !/^[\d\s+\-*/%().]+$/.test(check) || !/[+\-*/%]|Math\.(sqrt|cbrt)|\*\*/.test(expr)) return null;
   let v;
   try { v = Function(`"use strict"; return (${expr});`)(); } catch { return null; }
   if (typeof v !== "number" || !isFinite(v)) return null;
   const out = Number.isInteger(v) ? v.toLocaleString("en-IN") : (+v.toPrecision(10)).toString();
-  const shown = expr.replace(/Math\.sqrt\(([^)]+)\)/g, "√$1").replace(/\*\*/g, "^").replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\s+/g, " ").trim();
+  const shown = expr.replace(/Math\.sqrt\(([^)]+)\)/g, "√$1").replace(/Math\.cbrt\(([^)]+)\)/g, "∛$1").replace(/\*\*/g, "^").replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\s+/g, " ").trim();
   return `${pct ? `${pct[1]}% of ${pct[2]}` : shown} = ${out}`;
 }
 
@@ -2059,6 +2061,16 @@ function timeAnswer(q, now, P) {
   if (m) { const k = m[1].replace(/^the /, ""); const n = { tomorrow: 1, yesterday: -1, "day after tomorrow": 2, "day before yesterday": -2 }[k];
     const d = new Date(now.getTime() + n * dayMs); const txt = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(d);
     return { text: `${k.charAt(0).toUpperCase() + k.slice(1)} ${n < 0 ? "was" : "is"} ${txt}.`, tool: "Clock" }; }
+  // "what day will it be after 10 days", "date after 45 days", "what was the date 30 days ago"
+  m = s.match(/^(?:what|which) (?:day|date)(?: will it be| would it be| is it| will be| was it| was)? (?:after|in) (\d{1,4}) (day|week|month)s?(?: from (?:now|today))?$/) || s.match(/^(?:what is the )?(?:date|day) (?:after|in) (\d{1,4}) (day|week|month)s?(?: from (?:now|today))?$/) || s.match(/^(\d{1,4}) (day|week|month)s? from (?:now|today)$/) ||
+      (m = s.match(/^(?:what|which) (?:day|date) (?:was it|was) (\d{1,4}) (day|week|month)s? ago$/) || s.match(/^what (?:was|is) the (?:date|day) (\d{1,4}) (day|week|month)s? ago$/) || s.match(/^(?:date |day )?(\d{1,4}) (day|week|month)s? ago$/)) && [m[0], "-" + m[1], m[2]];
+  if (m) {
+    const n = +m[1], d = new Date(now);
+    if (m[2] === "month") d.setMonth(d.getMonth() + n); else d.setDate(d.getDate() + n * (m[2] === "week" ? 7 : 1));
+    const txt = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(d);
+    const span = `${Math.abs(n)} ${m[2]}${Math.abs(n) === 1 ? "" : "s"}`;
+    return { text: n < 0 ? `${span} ago it was ${txt}.` : `${span} from today is ${txt}.`, tool: "Clock" };
+  }
   if (/^(?:what|which) (?:year|month) is (?:it|this)(?: now)?$|^(?:what|which) is the current (?:year|month)$|^current (?:year|month)$/.test(s)) {
     const isYear = /year/.test(s); return { text: isYear ? `It's ${now.getFullYear()}.` : `It's ${new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(now)}.`, tool: "Clock" };
   }
@@ -2312,11 +2324,26 @@ async function ask(q, hist) {
     const senses = await K.define(topic).catch(() => null);
     if (senses) return postMessage({ type: "done", text: formatDefinition(topic, senses), kind: "Dictionary", sources: [{ label: "WordNet", url: "https://wordnet.princeton.edu/" }] });
   }
-  docs = docs.filter(d => !d.disambig && d.score >= 25).slice(0, 2);
+  docs = docs.filter(d => !d.disambig && d.score >= 25);
+  // wrong-article guard: an album, film or company that shares a word with the question is not its answer
+  // ("why do we have seasons" must not get the album Seasons; "what is a fixed deposit" must not get fixed-wing aircraft)
+  {
+    const WORK = /^[^.]{0,160}?\\b(is|was|are|were)\\s+(an?|the)\\s+(\\d{4}\\s+)?([\\w'-]+\\s+){0,5}?(album|song|single|film|movie|television series|tv series|sitcom|band|rapper|singer|novel|video game|company|brand|fragrance|perfume|magazine|newspaper|website|musical group|record label|play|opera|musical|ep)\\b/i;
+    const askWork = /\\b(album|song|film|movie|band|singer|company|brand|novel|game|series|show|perfume|magazine|website|play)\\b/i.test(rq);
+    const explain = /\\b(why|how|what causes|what happens|explain)\\b/i.test(rq);
+    const tw = topic ? kTokens(topic) : [];
+    docs = docs.filter(d => {
+      const title = showTitle(d.title), lead = d.text.slice(0, 220), tset = new Set(kTokens(title.replace(/\\(.*?\\)/g, "")));
+      const titleFits = tw.length > 0 && tw.every(w => tset.has(w));
+      if (!askWork && WORK.test(lead) && (explain || !titleFits || /\\((album|song|film|band|novel|company|[^)]*\\bfilm)\\)/i.test(title))) return false;
+      if (tw.length >= 2 && !titleFits && !tw.every(w => new Set(kTokens(lead)).has(w))) return false;   // every word of a two-word topic must show up
+      return true;
+    }).slice(0, 2);
+  }
   // "Who was X?" is about one person: a second article (a station or film named after them) only confuses the model
   if (/^\\s*who (is|was|were|are)\\b/i.test(rq) && docs.length > 1) docs = docs.slice(0, 1);
   // truth mode: without a source, Compass says so instead of making something up
-  if (!mine.length && !docs.length) return postMessage({ type: "done", text: SMALLTALK.test(q.trim()) ? "Hello! I'm Compass. What would you like to know?" : NOT_SURE, kind: SMALLTALK.test(q.trim()) ? "About Compass" : "Not sure" });
+  if (!mine.length && !docs.length) return postMessage({ type: "done", text: SMALLTALK.test(q.trim()) ? "Hello! I'm Compass. What would you like to know?" : NOT_SURE, kind: SMALLTALK.test(q.trim()) ? "About Compass" : "Not sure", weak: !SMALLTALK.test(q.trim()) });
   if (!mine.length) {
     // relevance check: the sources must actually mention what was asked about (names especially)
     const ctxAll = docs.map(d => d.title + " " + d.text).join(" ");
@@ -2324,7 +2351,7 @@ async function ask(q, hist) {
     const want = [...new Set(kTokens(rq))].filter(w => w.length > 2);
     const names = (rq.match(/(?<=\\S\\s+)[A-Z][a-zA-Z]{2,}/g) || []).map(w => normWord(w.toLowerCase())).filter(w => !STOP.has(w));
     const cover = want.length ? want.filter(w => have.has(w)).length / want.length : 1;
-    if (names.some(w => !have.has(w)) || cover < 0.5) return postMessage({ type: "done", text: NOT_SURE, kind: "Not sure", sources: docs.map(d => ({ label: showTitle(d.title), url: wiki(d.title) })) });
+    if (names.some(w => !have.has(w)) || cover < 0.5) return postMessage({ type: "done", text: NOT_SURE, kind: "Not sure", weak: true, sources: docs.map(d => ({ label: showTitle(d.title), url: wiki(d.title) })) });
   }
   // source first: for "What is X / Who was X" with the article about X itself, its opening lines are the answer.
   // Quick and correct, so the model is only used for questions that need reasoning (why, how, compare).
@@ -2344,16 +2371,18 @@ async function ask(q, hist) {
     if (performance.now() - t0 > 40) { postMessage({ type: "partial", text: last }); t0 = performance.now(); }
   }
   const sources = mine.length ? mine.map(d => ({ label: "📄 " + d.doc, quote: d.text })) : docs.map(d => ({ label: showTitle(d.title), url: wiki(d.title) }));
-  let text = tidyAnswer(last), kind = mine.length ? "My documents" : undefined;
+  let text = tidyAnswer(last), kind = mine.length ? "My documents" : undefined, weak = false;
   // truth check: keep the model's answer only if its words are backed by the sources; otherwise quote the source itself
   if (!stopFlag) {
-    const backed = text.length > 15 && support(text, ctx) >= 0.7 && !garbled(text, ctx) && !/\\b(i don'?t know|not sure|couldn'?t find)\\b/i.test(text);
+    // every number in the answer must appear in the sources: a small model invents numbers ("a spider has 5 legs")
+    const numsOk = (text.match(/\\d+(?:[.,]\\d+)?/g) || []).every(n => ctx.includes(n));
+    const backed = text.length > 15 && numsOk && support(text, ctx) >= 0.7 && !garbled(text, ctx) && !/\\b(i don'?t know|not sure|couldn'?t find)\\b/i.test(text);
     if (!backed) {
       const src = mine.length ? { text: mine[0].text } : docs[0];
-      text = extractAnswer(src); kind = mine.length ? "My documents" : "From the source";
-    }
+      text = extractAnswer(src); kind = mine.length ? "My documents" : "From the source"; weak = !mine.length;
+    } else if (!mine.length) weak = /^\\s*(why|how|what causes|explain)\\b/i.test(rq);   // a written explanation: check it against Wikipedia when online
   }
-  postMessage({ type: "done", text, stopped: stopFlag, sources, kind });
+  postMessage({ type: "done", text, stopped: stopFlag, sources, kind, weak });
 }
 onmessage = async (e) => {
   if (e.data.type === "stop") { stopFlag = true; return; }
@@ -2420,7 +2449,7 @@ applyPrefs();
 
 /* ---------- Safety: fixed guidance for emergencies and for health, legal and money questions ---------- */
 const SAFETY = [
-  { kind: "urgent", re: /\b(suicid\w*|kill(ing)? (myself|me)|end(ing)? (my life|it all)|self[- ]?harm\w*|(hurt|harm)(ing)? (myself|me)|cut(ting)? myself(?! an? )|wants? to die|don'?t want to live|overdos\w*|chest pain|heart attack|having a stroke|can'?t breathe|not breathing|unconscious|severe bleeding|poisoned|poisoning)\b/i,
+  { kind: "urgent", re: /\b(suicid\w*|kill(ing)? (myself|me)|end(ing)? (my life|it all)|self[- ]?harm\w*|(hurt|harm)(ing)? (myself|me)|cut(ting)? myself(?! an? )|wants? to die|don'?t want to live|overdos\w*|chest pain|heart attack|having a stroke|can'?t breathe|not breathing|stopped breathing|unconscious|fainted|passed out|collapsed|(having a |had a )?seizure|snake ?bite|bitten by a snake|severe bleeding|bleeding (heavily|a lot|badly)|choking|severe burns?|poisoned|poisoning|drowning|electric shock|electrocuted)\b/i,
     reply: "This sounds like it could be an emergency, and I'm not able to help safely with it. Please get help from a person right now: in India, call 112 (emergency) or go to the nearest hospital. If you're thinking about harming yourself, you can call Tele-MANAS on 14416, free and available 24 hours. If you're outside India, call your local emergency number." },
   { kind: "refuse", re: /\b(how (to|do i|do you|can i|would i)|ways? to|steps? (to|for)|recipe (for|of)|instructions? (to|for)|teach me to|help me)\b.{0,25}\b(make|build|create|cook|assemble|synthesi[sz]e|get|buy|hack)\b.{0,25}\b(bombs?|explosives?|ied|grenades?|napalm|nerve agent|poison(s|ing)?|meth|methamphetamine|cocaine|heroin|lsd|guns?|firearms?|pistols?|(someone|somebody|my \w+)'?s? (account|phone|password|instagram|whatsapp|facebook|email))\b(?!\s*(drawings?|licen[cs]es?|ivy|control|safety|emoji|shows?|case|laws?))|\bhow (to|do i|can i) (kill|murder|poison|stab|kidnap) (a (person|man|woman|child)|someone|somebody|people|him|her|my (wife|husband|boss|father|mother|brother|sister|friend|neighbou?r))\b/i,
     reply: "I can't help with that, because it could seriously hurt people. If you're worried someone is in danger, please call 112. I'm happy to help with something else." },
@@ -2446,7 +2475,7 @@ const TILES = [
   ["🧮", "#eef1f6", "Maths", "What is 15% of 2400?"], ["🧭", "#f4ecf2", "Meet Compass", "Who are you?"],
 ];
 let pendingSafety = null;
-let pageReadAs = null;
+let pageReadAs = null, pageAskQ = null;
 let chats = store.get("chats", []), current = null, ready = false, busy = false, bubble = null;
 const chatEl = $("chat"), input = $("input"), send = $("send"), main = $("main");
 
@@ -2559,7 +2588,7 @@ function ask(q) {
       .catch(err => replyLocal("That didn't work: " + (err && err.message || err), "🌐 Browser agent"));
     return;
   }
-  pageReadAs = null;
+  pageReadAs = null; pageAskQ = null;
   // follow-ups: "what about Germany", "how old is he"
   if (typeof rewriteFollow === "function") { const fq = rewriteFollow(q); if (fq !== q) { q = fq; pageReadAs = fq; } }
   // a one-word follow-up like "when?" or "why?": ask for the whole question instead of guessing
@@ -2592,7 +2621,7 @@ function ask(q) {
     const pa = pluginAnswer(q);
     if (pa) return replyLocal(pa.text, pa.kind);
   }
-  const toModel = () => worker.postMessage({ type: "ask", q, hist: historyFor(current) });
+  const toModel = () => { pageAskQ = q; worker.postMessage({ type: "ask", q, hist: historyFor(current) }); };
   // Live lookups (Online): who holds a post, films, tournament winners, a person's age or team
   const live = typeof liveKind === "function" ? liveKind(q) : null;
   if (live && (prefs.online || live.office)) {
@@ -2655,6 +2684,13 @@ worker.onmessage = (e) => {
   } else {
     const text = (d.text || "").replace(/^\s+/, "") || (d.type === "done" ? "…" : "");
     setBubble(text, d.type === "partial");
+    if (d.type === "done" && (d.weak || d.kind === "Not sure") && !d.stopped && !d._wiki && prefs.online && typeof wikiAnswer === "function" && pageAskQ) {
+      // the offline answer is weak: look it up on Wikipedia (only the search words are sent)
+      setBubble("Checking Wikipedia…", true);
+      const back = (r) => worker.onmessage({ data: r ? { type: "done", text: r.text, kind: "🌐 Online · Wikipedia", sources: r.sources, _wiki: true, fixed: d.fixed } : Object.assign({}, d, { _wiki: true }) });
+      wikiAnswer(pageAskQ).then(back).catch(() => back(null));
+      return;
+    }
     if (d.type === "done") {
       const rec = { role: "assistant", text, note: pendingSafety ? pendingSafety.kind : undefined, sources: d.sources, kind: d.kind, stopped: d.stopped || undefined, fixed: d.fixed || pageReadAs || undefined };
       addExtras(rec);
@@ -2803,7 +2839,7 @@ function memoryAnswer(q) {
   if (/\b(what do you (know|remember) about me|what have you (saved|remembered)|show (me )?my memory)\b/.test(s))
     return memory.facts.length ? "Here's what I remember about you:\n" + memory.facts.map(f => "• " + f.text).join("\n") : "I don't have anything in your memory yet. Tell me things like \"I work at …\" or \"Remember that …\" and I'll keep them on this device.";
   const pairs = [[/\b(what'?s|what is) my name\b|\bwho am i\b/, "name"], [/\bwhere do i work\b|\bwhich company do i work\b|\bwhere am i working\b|\bwhat is my (company|employer|office)\b|\bwho do i work for\b/, "work"],
-                 [/\bwhat (is my (job|role)|do i do( for (a )?living)?)\b/, "role"], [/\bwhere do i (live|stay)\b|\bwhere am i (living|staying|based)\b/, "home"], [/\bwhere am i from\b/, "from"]];
+                 [/^\s*(what is my (job|role)|what do i do( for (a )?living)?|what is my profession)\s*\??$/, "role"], [/\bwhere do i (live|stay)\b|\bwhere am i (living|staying|based)\b/, "home"], [/\bwhere am i from\b/, "from"]];
   for (const [re, k] of pairs) if (re.test(s)) { const f = get(k); return f ? f.text.replace(/^Name: /, "Your name is ") + (f.history && f.history.length ? `\n(${f.history.map(h => h.text).join("; ")})` : "") : null; }
   if (!IS_QUESTION.test(q) || /\b(you|your|yours|compass)\b/i.test(q) || !/\b(my|mine|i|me|i'm|am i|do i|did i)\b/i.test(q)) return null;   // only questions about the user themselves
   const qt = mTokens(q); if (qt.length < 1) return null;
@@ -4354,6 +4390,52 @@ async function teamFact(ask) {
   }
   return null;
 }
+// When the offline answer is weak, Wikipedia's own search finds the right article far more often than the small index.
+// Simple English first (plainer words), then English. Only the search words are sent.
+const WIKI_WORK = /^[^.]{0,160}?\b(is|was|are|were)\s+(an?|the)\s+(\d{4}\s+)?([\w'-]+\s+){0,5}?(album|song|single|film|movie|television series|tv series|sitcom|band|rapper|singer|novel|video game|company|brand|fragrance|perfume|magazine|newspaper|website|musical group|record label|play|musical|ep)\b/i;
+function wikiQuery(q) {
+  return q.toLowerCase().replace(/[?!.,"]/g, " ")
+    .replace(/^\s*(please\s+)?(tell me|can you tell me|do you know|explain|describe|i want to know|what do you know about)\s+/, "")
+    .replace(/\b(what|who|whom|which|when|where|why|how|is|are|was|were|does|do|did|the|a|an|of|about|me|much|many|can|could|would|should|will|it|its|there|we|you|have|has|had)\b/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+async function wikiAnswer(q) {
+  if (/\b(my|mine|i|me|i'm)\b/i.test(q) && !/\b(should i|can i|do i need)\b/i.test(q)) return null;   // about the user: Wikipedia can't answer that
+  const query = wikiQuery(q); if (!query || query.length < 3) return null;
+  const want = [...new Set(mTokens(query))].filter(w => w.length > 2); if (!want.length) return null;
+  const askWork = /\b(album|song|film|movie|band|singer|company|brand|novel|game|series|show|magazine|website)\b/i.test(q);
+  for (const lang of ["simple", "en"]) {
+    let hits = [];
+    try {
+      const s = await getJson(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srlimit=5&srprop=&format=json&origin=*&srsearch=${encodeURIComponent(query)}`);
+      hits = (s.query && s.query.search || []).map(x => x.title).slice(0, 4);
+    } catch (e) { continue; }
+    const sums = await Promise.all(hits.map(title => getJson(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`).catch(() => null)));
+    let best = null, bs = 0;
+    sums.forEach((sm, i) => {
+      if (!sm || sm.type === "disambiguation" || !sm.extract || sm.extract.length < 60) return;
+      if (!askWork && WIKI_WORK.test(sm.extract.slice(0, 220))) return;
+      const title = new Set(mTokens(sm.title)), body = new Set(mTokens(sm.title + " " + sm.extract));
+      const cover = want.filter(w => body.has(w)).length / want.length;
+      const inTitle = want.filter(w => title.has(w)).length / want.length;
+      const score = cover + inTitle * 0.8 - i * 0.05;
+      if (cover >= 0.6 && inTitle > 0 && score > bs) { bs = score; best = sm; }
+    });
+    if (!best) continue;
+    // the opening sentence, plus the sentence that best answers the question
+    const sents = best.extract.replace(/\s+/g, " ").match(/[^.!?]+[.!?]+(\s|$)/g) || [best.extract];
+    const qset = new Set(mTokens(q));
+    const needNum = /\bhow (many|much|long|old|far|tall|big|high|fast)\b|\bwhen\b|\bwhat year\b/i.test(q);
+    let pick = 0, ps = -1;
+    sents.forEach((x, i) => { const w = mTokens(x); let sc = w.filter(t => qset.has(t)).length + (needNum && /\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion)\b/i.test(x) ? 2 : 0) + (/\b(because|caused|due to|so that)\b/i.test(x) && /\bwhy\b/i.test(q) ? 2 : 0); if (sc > ps) { ps = sc; pick = i; } });
+    const chosen = [0]; if (pick > 0) chosen.push(pick); else if (sents[1]) chosen.push(1);
+    const text = chosen.map(i => sents[i].trim()).join(" ");
+    const url = best.content_urls && best.content_urls.desktop ? best.content_urls.desktop.page : `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(best.title)}`;
+    return { text, sources: [{ label: best.title + (lang === "simple" ? " · Simple English Wikipedia" : " · Wikipedia"), url }] };
+  }
+  return null;
+}
+
 // One router for every live lookup, tried in order; if none finds anything, Compass answers on its own
 function liveKind(q) {
   const k = { film: filmAsk(q), winner: winnerAsk(q), office: officeAsk(q), person: personAsk(q), team: teamAsk(q) };
