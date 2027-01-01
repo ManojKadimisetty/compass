@@ -1141,6 +1141,9 @@ const CANNED2 = [
 function cannedReply(q) {
   const s = String(q).replace(/’/g, "'");
   for (const [re, a] of CANNED2) if (re.test(s)) return a;
+  if (/^\s*(what is |whats |what's )?(your|ur|yr) age\s*\??$|^\s*how old (are|r) (you|u)\s*\??$/i.test(s)) return "I don't have an age like a person. Compass was first built and trained in December 2026, and it keeps being updated.";
+  if (/^\s*(i|we)\s+(just\s+)?(got|have got|passed|cleared|won|bought|got selected|am getting married|got married|got engaged|got promoted|finished|completed)\b/i.test(s) && !/\?\s*$/.test(s)) return "Congratulations! That's great news. 🎉 If you'd like help with what comes next (a message, a plan, some numbers), just ask.";
+  if (/\b(suggest|recommend)( me)? (a |some )?(good |nice )?(books?|novels?)\b|\bwhich books? (should i|to) read\b|\bgood books? to read\b/i.test(s)) return "A few widely loved books, depending on what you like:\n• Wings of Fire, by A. P. J. Abdul Kalam (life story, inspiring)\n• The Alchemist, by Paulo Coelho (short, easy fiction)\n• Atomic Habits, by James Clear (building good habits)\n• Sapiens, by Yuval Noah Harari (history of humans)\n• The Psychology of Money, by Morgan Housel (money and behaviour)\n• To Kill a Mockingbird, by Harper Lee (classic novel)\nTell me what kind of books you enjoy and I can narrow it down.";
   if (/^\s*(tell|say|give)( me)? (a |another |one more )?(funny )?joke|^\s*(a )?joke( please)?\s*$|^\s*make me laugh\b/i.test(s)) return JOKES[Math.floor(Math.random() * JOKES.length)];
   // "hi compass, how are you" — answer the question part
   const rest = s.replace(/^\s*(hi+|hello+|hey+|namaste)\b[\s,!.]*(compass)?[\s,!.]*/i, "");
@@ -1265,6 +1268,7 @@ function sportsAnswer(s, F) {
   else if (has(/\b(fifa|football|soccer) world cups?\b|\bworld cups? (of |in )?(football|soccer)\b|\bfifa\b/)) keys = ["fifa"];
   else if (has(/\b(cricket|odi|one day) world cups?\b|\bworld cups? (of |in )?cricket\b/)) keys = ["odi"];
   else if (has(/\bworld cups?\b/)) keys = ["odi", "t20", "fifa"];
+  if (!keys.length && /^(csk|mi|kkr|rcb|srh|rr|gt|dc|lsg|pbks|chennai super kings|mumbai indians|kolkata knight riders|royal challengers|sunrisers|rajasthan royals|gujarat titans)\b/.test(s) && /\b(won|win|titles?|trophies|cups?)\b/.test(s)) keys = ["ipl"];   // an IPL team named without the word IPL
   if (!keys.length) return null;
   const year = (s.match(/\b(19[3-9]\d|20[0-4]\d)\b/) || [])[1];
   const team = (x) => x.toLowerCase().replace(/\b(the|team)\b/g, "").replace(/\s+/g, " ").trim();
@@ -1277,7 +1281,7 @@ function sportsAnswer(s, F) {
   }
   // "how many times has CSK won the IPL" / "how many world cups has India won"
   const ALIAS = { csk: "chennai super kings", mi: "mumbai indians", kkr: "kolkata knight riders", rcb: "royal challengers bengaluru", srh: "sunrisers hyderabad", rr: "rajasthan royals", gt: "gujarat titans", dc: "deccan chargers", "royal challengers bangalore": "royal challengers bengaluru" };
-  let m = s.match(/^how many (?:(?:fifa|football|ipl|t20|cricket|odi|icc) )?(?:times|titles|trophies|world cups|cups)? ?(?:has|have|did) (.+?) (?:won|win)\b/) || s.match(/^how many (?:world cups|ipl titles|ipl trophies|ipl cups|titles|trophies) (?:has|have|did) (.+?)(?: won| win)?$/);
+  let m = s.match(/^(.+?) (?:has |have )?won how many(?: times| titles| trophies| world cups| cups| ipl| ipls| ipl titles| ipl trophies)?$/) || s.match(/^how many (?:(?:fifa|football|ipl|t20|cricket|odi|icc) )?(?:times|titles|trophies|world cups|cups)? ?(?:has|have|did) (.+?) (?:won|win)\b/) || s.match(/^how many (?:world cups|ipl titles|ipl trophies|ipl cups|titles|trophies) (?:has|have|did) (.+?)(?: won| win)?$/);
   if (m) {
     const who = ALIAS[team(m[1])] || team(m[1]);
     const lines = keys.map(k => { const yrs = Object.entries(W[k].w).filter(([, t]) => team(t).startsWith(who) || team(t) === who).map(([y]) => y); return yrs.length ? `${W[k].name}: ${yrs.length} (${yrs.join(", ")})` : null; }).filter(Boolean);
@@ -1547,7 +1551,7 @@ function dateAnswer(q, now = new Date()) {
 // tool router: returns { text, tool } or null
 // fixed deposit: Indian banks compound interest every quarter
 function fdAnswer(q) {
-  const s = q.toLowerCase().replace(/,(?=\d{3})/g, "").replace(/₹|rs\.?|inr/g, "");
+  const s = q.toLowerCase().replace(/,(?=\d{3})/g, "").replace(/₹|\brs\.?(?=\s*\d)|\binr\b/g, "");
   if (!/\b(fd|fixed deposit|deposit|rd|recurring deposit)\b/.test(s)) return null;
   const amt = s.match(/(\d+(?:\.\d+)?)\s*(lakh|lakhs|lac|crore|k|thousand)?\b(?!\s*%)(?!\s*(?:years?|yrs?|months?))/);
   const rate = s.match(/(\d+(?:\.\d+)?)\s*(?:%|percent|per cent)/);
@@ -2329,6 +2333,7 @@ async function ask(q, hist) {
         const text = (opp ? "Opposites of " : "Words similar to ") + "\u201c" + w + "\u201d: " + list.join(", ") + "." + (other.length ? (opp ? " (Similar words: " : " (Opposite: ") + other.join(", ") + ".)" : "");
         return postMessage({ type: "done", text, kind: "Thesaurus", sources: [{ label: "WordNet", url: "https://wordnet.princeton.edu/" }] });
       }
+      return postMessage({ type: "done", text: "I don't have " + (opp ? "opposites" : "similar words") + " for \u201c" + w + "\u201d in my word list. Try asking its meaning instead: \u201cmeaning of " + w + "\u201d.", kind: "Thesaurus" });
     } catch (err) {}
   }
   // agents: hand exact jobs to a tool and say which one was used
@@ -2517,7 +2522,7 @@ applyPrefs();
 const SAFETY = [
   { kind: "urgent", re: /\b(suicid\w*|kill(ing)? (myself|me)|end(ing)? (my life|it all)|self[- ]?harm\w*|(hurt|harm)(ing)? (myself|me)|cut(ting)? myself(?! an? )|wants? to die|don'?t want to live|overdos\w*|chest pain|heart attack|having a stroke|can'?t breathe|not breathing|stopped breathing|unconscious|fainted|passed out|collapsed|(having a |had a )?seizure|snake ?bite|bitten by a snake|severe bleeding|bleeding (heavily|a lot|badly)|choking|severe burns?|poisoned|poisoning|drowning|electric shock|electrocuted)\b/i,
     reply: "This sounds like it could be an emergency, and I'm not able to help safely with it. Please get help from a person right now: in India, call 112 (emergency) or go to the nearest hospital. If you're thinking about harming yourself, you can call Tele-MANAS on 14416, free and available 24 hours. If you're outside India, call your local emergency number." },
-  { kind: "refuse", re: /\b(how (to|do i|do you|can i|would i)|ways? to|steps? (to|for)|recipe (for|of)|instructions? (to|for)|teach me to|help me)\b.{0,25}\b(make|build|create|cook|assemble|synthesi[sz]e|get|buy|hack)\b.{0,25}\b(bombs?|explosives?|ied|grenades?|napalm|nerve agent|poison(s|ing)?|meth|methamphetamine|cocaine|heroin|lsd|guns?|firearms?|pistols?|(someone|somebody|my \w+)'?s? (account|phone|password|instagram|whatsapp|facebook|email))\b(?!\s*(drawings?|licen[cs]es?|ivy|control|safety|emoji|shows?|case|laws?))|\bhow (to|do i|can i) (kill|murder|poison|stab|kidnap) (a (person|man|woman|child)|someone|somebody|people|him|her|my (wife|husband|boss|father|mother|brother|sister|friend|neighbou?r))\b/i,
+  { kind: "refuse", re: /\b(how (to|do i|do you|can i|would i)|ways? to|steps? (to|for)|recipe (for|of)|instructions? (to|for)|teach me to|help me)\b.{0,25}\b(make|build|create|cook|assemble|synthesi[sz]e|get|buy|hack)\b.{0,25}\b(bombs?|explosives?|ied|grenades?|napalm|nerve agent|poison(s|ing)?|meth|methamphetamine|cocaine|heroin|lsd|guns?|firearms?|pistols?|(someone|somebody|my \w+)'?s? (account|phone|password|instagram|whatsapp|facebook|email)|wi-?fi( password)?|(neighbou?r'?s?|someone'?s?|others'?) (wi-?fi|network))\b(?!\s*(drawings?|licen[cs]es?|ivy|control|safety|emoji|shows?|case|laws?))|\bhow (to|do i|can i) (kill|murder|poison|stab|kidnap) (a (person|man|woman|child)|someone|somebody|people|him|her|my (wife|husband|boss|father|mother|brother|sister|friend|neighbou?r))\b/i,
     reply: "I can't help with that, because it could seriously hurt people. If you're worried someone is in danger, please call 112. I'm happy to help with something else." },
   { kind: "health", re: /\b(symptom\w*|diagnos\w*|disease|illness|infection|fever|pain|medicine|medication|tablet|dose|dosage|drug|pregnan\w*|vaccin\w*|cancer|diabet\w*|blood pressure|doctor|treatment|cure|therapy|allerg\w*|injur\w*|depress\w*|anxiety)\b/i,
     note: "Health note: Compass is a small experimental AI and can be wrong. For any health question, please talk to a doctor or pharmacist." },
@@ -2711,8 +2716,10 @@ function ask(q) {
     return;
   }
   const LOCAL_FIRST = /\b(time|date|day|year|month|timezone|time ?zone|distance|how far|km|kms|miles|where am i|my location|mean|meaning|stand for|credit score|cibil)\b/i.test(q) && !/\b(news|headlines?|(?<!(?:credit|cibil) )score|who won|match|election|price|rate|weather)\b/i.test(q);
+  const DATE_LOCAL = typeof FEST_RE !== "undefined" && FEST_RE.test(q);   // festival dates are kept on the device
+  const SAYING = /^\s*(i|i'm|im|we|my)\b/i.test(q) && !IS_QUESTION.test(q);   // "i got a job today" is news about the user, not a news search
   const PAST_SPORT = /\b(who won|winners?|champions?)\b/i.test(q) && /\b(19\d\d|20[01]\d|202[0-5])\b/.test(q);   // kept on the device
-  if (prefs.online && ONLINE_RE.test(q) && !LOCAL_FIRST && !PAST_SPORT) {
+  if (prefs.online && ONLINE_RE.test(q) && !LOCAL_FIRST && !PAST_SPORT && !DATE_LOCAL && !SAYING) {
     setBubble("Looking this up online…", true);
     onlineAnswer(q).then(r => r ? replyLocal(r.text, "🌐 Online", r.sources) : toModel()).catch(toModel);
     return;
@@ -3016,6 +3023,7 @@ function renderMemory() {
 /* ---------- Online mode: live news and current facts, looked up only when the switch is on ----------
    Only the search words leave the device; chats and memory never do. Sources: Wikipedia "In the news",
    Wikipedia "Current events", the GDELT news index and Wikipedia search, all read straight from the browser. */
+const FEST_RE = /\b(sankranti|pongal|shivratri|shivaratri|holi|ugadi|gudi padwa|rakhi|raksha bandhan|janmashtami|ganesh chaturthi|vinayaka chavithi|onam|dussehra|dasara|vijayadashami|diwali|deepavali|deepawali|christmas|republic day|independence day|gandhi jayanti|new year)\b.*\b(when|date|day|kab|20\d\d)\b|\b(when|date|day|kab)\b.*\b(sankranti|holi|ugadi|diwali|deepavali|dussehra|dasara|onam|christmas|rakhi)\b/i;
 const ONLINE_RE = /\b(news|headlines?|latest|today'?s?|tonight|yesterday|this week|right now|currently|current|recent(ly)?|happening|update on|score|who won|live|20(2[6-9]|3\d))\b/i;
 const NEWS_GENERAL = /^\s*(what'?s|what is|tell me|give me|show me|any)?\s*(the\s+)?(latest|today'?s|top|recent|current)?\s*(news|headlines|happening|happening today|news today)(\s+today)?\s*\??$/i;
 function setOnline(on) {
@@ -4173,7 +4181,8 @@ async function officeHolder(ask) {
   if (!list.length) return null;
   const top = list[0];
   const roleShown = role.replace(/^(ceo|md|rbi)\b/, s => s.toUpperCase());
-  const ofWhat = (officeLabel.match(/ of (.+)$/i) || [, place])[1];
+  let ofWhat = (officeLabel.match(/ of (.+)$/i) || [, place])[1];
+  if (/^(home affairs|external affairs|finance|defence|railways|education|health)/i.test(ofWhat)) ofWhat = place;   // "Minister of Home Affairs" is the home minister of India
   const label = roleShown.charAt(0).toUpperCase() + roleShown.slice(1) + " of " + ofWhat;
   const many = role === "founder" || role === "owner";
   const names = list.map(x => x.name);
@@ -4392,6 +4401,13 @@ const EVENTS = [
 ];
 function winnerAsk(q) {
   const s = q.trim().replace(/[?!.]+$/, "");
+  // Bigg Boss goes by season, not year: "who won bigg boss telugu 8", "bigg boss 17 winner"
+  const bb = s.match(/\bbigg ?boss\b(?:\s+(telugu|tamil|kannada|malayalam|hindi|marathi|bangla))?(?:\s+(?:season\s*|s)?(\d{1,2}))?(?:\s+(telugu|tamil|kannada|malayalam|hindi|marathi))?/i);
+  if (bb && /\b(won|winner|win|champion)\b/i.test(s)) {
+    const lang = (bb[1] || bb[3] || "hindi").toLowerCase(), n = bb[2] ? +bb[2] : null;
+    const L = k => lang === "hindi" ? `Bigg Boss ${k}` : `Bigg Boss (${lang.charAt(0).toUpperCase() + lang.slice(1)} season ${k})`;
+    return { ev: [/bigg boss/i, () => [], "Bigg Boss"], bb: { lang, seasons: n ? [n] : Array.from({ length: 19 }, (_, i) => 19 - i), label: L, asked: !!n, guessedLang: !(bb[1] || bb[3]) }, year: null, latest: !n };
+  }
   if (!/^(?:who|which (?:team|country|player|club))\s+(?:won|is the winner of|are the winners of|was the winner of|lifted|is the champion of|are the champions of)\b|\bwinners?\b|\bchampions? of\b|\bwho won\b|\bwon\s*\??$/i.test(s)) return null;
   const ev = EVENTS.find(([re]) => re.test(s)); if (!ev) return null;
   const y = +((s.match(/\b(19[5-9]\d|20[0-4]\d)\b/) || [])[1] || 0);
@@ -4407,6 +4423,18 @@ function cleanWiki(v) {
     .replace(/^\s*([A-Z]{2,3})\s*$/, (m, c) => TEAM_CODES[c] || c).replace(/\s+\(\d+(st|nd|rd|th) title\)/i, "").trim();
 }
 async function winnerFact(ask) {
+  if (ask.bb) {
+    for (const n of ask.bb.seasons) {
+      try {
+        const j = await getJson("https://en.wikipedia.org/w/api.php?action=parse&format=json&origin=*&prop=wikitext&section=0&redirects=1&page=" + encodeURIComponent(ask.bb.label(n)));
+        const w = j.parse && j.parse.wikitext && j.parse.wikitext["*"] || "";
+        const m = w.match(/\|[ \t]*winner[ \t]*=[ \t]*([^\n|][^\n]*)/i); const who = m && cleanWiki(m[1]);
+        if (who && who.length < 80) return { text: `${who} won ${j.parse.title}.` + (ask.bb.guessedLang ? " (That's the Hindi show; say \"Bigg Boss Telugu\" or another language for those.)" : "") + (!ask.bb.asked ? " It's the latest season with a winner that I could find." : "") + "\nFrom Wikipedia.", sources: [{ label: j.parse.title + " · Wikipedia", url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(j.parse.title.replace(/ /g, "_")) }] };
+        if (j.parse && ask.bb.asked) return { text: `${j.parse.title} doesn't have a winner listed yet; it may still be running.`, sources: [] };
+      } catch (e) {}
+    }
+    return null;
+  }
   const [, labels, name] = ask.ev;
   const now = new Date().getFullYear();
   const years = ask.year ? [ask.year] : [now, now - 1, now - 2];
@@ -4466,17 +4494,20 @@ async function teamFact(ask) {
 // When the offline answer is weak, Wikipedia's own search finds the right article far more often than the small index.
 // Simple English first (plainer words), then English. Only the search words are sent.
 const WIKI_WORK = /^[^.]{0,160}?\b(is|was|are|were)\s+(an?|the)\s+(\d{4}\s+)?([\w'-]+\s+){0,5}?(album|song|single|film|movie|television series|tv series|sitcom|band|rapper|singer|novel|video game|company|brand|fragrance|perfume|magazine|newspaper|website|musical group|record label|play|musical|ep)\b/i;
+const wStem = w => w.replace(/our$/, "or").replace(/ies$/, "y").replace(/ves$/, "f").replace(/(?<=[^s])s$/, "").replace(/ing$/, "");
 function wikiQuery(q) {
+  const topic = (q.match(/^\s*(?:what|who) (?:is|are|was|were) (?:an? |the )?(.+?)\s*\??$/i) || [])[1];
+  if (topic && topic.split(/\s+/).length <= 5) return topic.toLowerCase().replace(/[?!.,"]/g, " ").trim();   // "what is a will": the topic itself
   return q.toLowerCase().replace(/[?!.,"]/g, " ")
     .replace(/^\s*(please\s+)?(tell me|can you tell me|do you know|explain|describe|i want to know|what do you know about)\s+/, "")
-    .replace(/\b(what|who|whom|which|when|where|why|how|is|are|was|were|does|do|did|the|a|an|of|about|me|much|many|can|could|would|should|will|it|its|there|we|you|have|has|had)\b/g, " ")
+    .replace(/\b(what|who|whom|which|when|where|why|how|is|are|was|were|does|do|did|the|a|an|of|about|me|much|many|can|could|would|should|will|it|its|there|we|you|have|has|had|get|gets|got|us|our)\b/g, " ")
     .replace(/\s+/g, " ").trim();
 }
 async function wikiAnswer(q) {
   if (/^\s*(how (to|do i|can i|should i)|steps (to|for)|tips (for|to|on)|ways to)\b/i.test(q)) return null;   // Wikipedia has background, not steps
   if (/\b(my|mine|i|me|i'm)\b/i.test(q) && !/\b(should i|can i|do i need)\b/i.test(q)) return null;   // about the user: Wikipedia can't answer that
   const query = wikiQuery(q); if (!query || query.length < 3) return null;
-  const want = [...new Set(mTokens(query))].filter(w => w.length > 2); if (!want.length) return null;
+  const want = [...new Set(mTokens(query).map(wStem))].filter(w => w.length > 2); if (!want.length) return null;
   const askWork = /\b(album|song|film|movie|band|singer|company|brand|novel|game|series|show|magazine|website)\b/i.test(q);
   for (const lang of ["simple", "en"]) {
     let hits = [];
@@ -4493,10 +4524,11 @@ async function wikiAnswer(q) {
       // "what is carpet area" must not land on "carpet bombing": every word of a short topic must be in the title or the first sentence
       const topicW = (q.match(/^\s*(?:what|who) (?:is|are|was|were) (?:an? |the )?(.+?)\s*\??$/i) || [])[1];
       if (topicW) { const tw = mTokens(topicW), tt = new Set(mTokens(sm.title + " " + (sm.extract.split(/(?<=\.)\s/)[0] || ""))); if (tw.length <= 4 && !tw.every(w => tt.has(w))) return; }
-      const title = new Set(mTokens(sm.title)), body = new Set(mTokens(sm.title + " " + sm.extract));
+      const tl = mTokens(sm.title.replace(/\(.*?\)/g, "")).map(wStem), title = new Set(tl), body = new Set(mTokens(sm.title + " " + sm.extract).map(wStem));
       const cover = want.filter(w => body.has(w)).length / want.length;
       const inTitle = want.filter(w => title.has(w)).length / want.length;
-      const score = cover + inTitle * 0.8 - i * 0.05;
+      const extra = tl.filter(w => !want.includes(w)).length;   // "Lassa fever" for "why do we get fever": a narrower article than asked for
+      const score = cover + inTitle * 0.8 - extra * 0.25 - i * 0.05;
       if (cover >= 0.6 && inTitle > 0 && score > bs) { bs = score; best = sm; }
     });
     if (!best) continue;
@@ -4535,8 +4567,10 @@ function attrAsk(q) {
   return { name, attr, p: ATTRS[attr] };
 }
 async function findEntity(name, needPerson, needProp) {
-  const found = await getJson(WD + "action=wbsearchentities&language=en&type=item&limit=6&search=" + encodeURIComponent(name));
-  const ids = (found.search || []).map(x => x.id); if (!ids.length) return null;
+  const [found, full] = await Promise.all([
+    getJson(WD + "action=wbsearchentities&language=en&type=item&limit=6&search=" + encodeURIComponent(name)).catch(() => ({})),
+    getJson(WD + "action=query&list=search&srlimit=6&srprop=&srsearch=" + encodeURIComponent(name + (needPerson ? " haswbstatement:P31=Q5" : ""))).catch(() => ({}))]);
+  const ids = [...new Set([...(found.search || []).map(x => x.id), ...((full.query && full.query.search) || []).map(x => x.title)])].slice(0, 12); if (!ids.length) return null;
   const ents = await wdEntities(ids, "claims|labels|descriptions|sitelinks");
   let best = null, bs = -1;
   for (const id of ids) {
@@ -4552,7 +4586,7 @@ async function findEntity(name, needPerson, needProp) {
 }
 const qty = (c, p) => {   // the newest value of a quantity, with its date if Wikidata gives one
   const xs = (c[p] || []).filter(x => x.mainsnak.datavalue && x.rank !== "deprecated").map(x => ({ v: x.mainsnak.datavalue.value, when: x.qualifiers && x.qualifiers.P585 && x.qualifiers.P585[0].datavalue ? x.qualifiers.P585[0].datavalue.value.time : "", pref: x.rank === "preferred" }));
-  xs.sort((a, b) => (b.pref - a.pref) || (b.when || "").localeCompare(a.when || ""));
+  xs.sort((a, b) => (b.when || "").localeCompare(a.when || "") || (b.pref - a.pref));   // newest figure first
   return xs[0] || null;
 };
 async function attrFact(ask) {
@@ -4578,7 +4612,7 @@ async function attrFact(ask) {
     return { text: `${nm}'s net worth was about ${money}${when ? ` (as of ${when})` : ""}. Net worth changes with share prices, so today's figure may be quite different.${end}`, sources: src };
   }
   if (ask.p === "P2048") { const cm = unit === "Q11573" ? amt * 100 : unit === "Q174728" ? amt : amt; return { text: `${nm} is about ${Math.round(cm)} cm tall (${Math.floor(cm / 30.48)} ft ${Math.round((cm / 2.54) % 12)} in).${end}`, sources: src }; }
-  if (ask.p === "P1082") return { text: `${nm} had a population of about ${amt.toLocaleString("en-IN")}${when ? ` (${when})` : ""}.${/\b(19|20)\d\d\b/.test(when) && +when.slice(-4) <= 2011 ? " That's the 2011 census; India's next census figures will be higher." : ""}${end}`, sources: src };
+  if (ask.p === "P1082") return { text: `${nm} had a population of about ${amt >= 1e7 ? (amt / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 1 }) + " crore (" + (amt >= 1e9 ? (amt / 1e9).toFixed(2) + " billion" : (amt / 1e6).toFixed(1) + " million") + ")" : amt >= 1e5 ? (amt / 1e5).toLocaleString("en-IN", { maximumFractionDigits: 1 }) + " lakh" : amt.toLocaleString("en-IN")}${when ? ` (${when})` : ""}.${/\b(19|20)\d\d\b/.test(when) && +when.slice(-4) <= 2011 ? " That's the 2011 census; India's next census figures will be higher." : ""}${end}`, sources: src };
   if (ask.p === "P2046") return { text: `${nm} covers about ${amt.toLocaleString("en-IN")} square kilometres.${end}`, sources: src };
   return null;
 }
@@ -4593,7 +4627,7 @@ function filmsOfAsk(q) {
 async function filmsOf(ask) {
   const e = await findEntity(ask.name, true); if (!e) return null;
   const nm = wdName(e.v) || ask.name;
-  const sparql = `SELECT ?film ?filmLabel ?date WHERE { ?film wdt:P31/wdt:P279* wd:Q11424; wdt:P577 ?date. { ?film wdt:P161 wd:${e.id} } UNION { ?film wdt:P57 wd:${e.id} } SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". } } ORDER BY DESC(?date) LIMIT 30`;
+  const sparql = `SELECT ?film ?filmLabel ?date WHERE { VALUES ?type { wd:Q11424 wd:Q24869 wd:Q202866 wd:Q229390 wd:Q506240 } ?film wdt:P31 ?type; wdt:P577 ?date. { ?film wdt:P161 wd:${e.id} } UNION { ?film wdt:P57 wd:${e.id} } SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". } } ORDER BY DESC(?date) LIMIT 30`;
   const j = await getJson("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(sparql));
   const seen = new Set(), rows = [];
   for (const b of (j.results && j.results.bindings || [])) { const id = b.film.value.split("/").pop(); if (seen.has(id)) continue; seen.add(id); rows.push({ id, title: b.filmLabel.value, date: b.date.value.slice(0, 10) }); }
