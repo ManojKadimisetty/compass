@@ -876,6 +876,8 @@ const CANNED = [
   [/^\s*(bye|goodbye|see you|good night|gn)\b/i,
     "Goodbye! Come back any time."],
   [/^\s*good morning\b/i, "Good morning! What would you like to know today?"],
+  [/\b(you are|you're|ur|u r|you r|compass is|this is) (so |really |very )?(useless|stupid|dumb|bad|the worst|worst|rubbish|hopeless|wrong|pathetic|waste)\b|\bworst (ai|bot|answers?|app)\b|\bgiving (the )?(worst|bad|wrong) (answers?|responses?)\b/i,
+    "Sorry about that. I'm a small model and I do get things wrong. Tell me what you asked and what was wrong with the answer, and I'll try again. For facts that change, like who holds a post, keep Online switched on."],
   [/^\s*good afternoon\b/i, "Good afternoon! What would you like to know?"],
   [/^\s*good evening\b/i, "Good evening! What would you like to know?"],
   [/^\s*(wyd|wbu|hbu|sup|wassup|what are you doing|what r u doing|wat r u doing)\s*\??$/i, "Just here and ready to help. What are you up to?"],
@@ -1551,7 +1553,7 @@ const SHORTHAND = {
 };
 // words that also mean something else, expanded only where they can't be that thing
 const SHORTHAND_SAFE_AT_START = new Set(["y", "k"]);
-const FILLER = /^(?:(?:hey|hi|hello|hii+|yo|ok(?:ay)?|so|umm+|hmm+|bro|dude|yaar|bhai|anna|sir|madam|mam|please|pls|plz)[\s,!.]+)+/i;
+const FILLER = /^(?:(?:hey|hi|hello|hii+|yo|ok(?:ay)?|so|umm+|hmm+|bro|dude|yaar|bhai|anna|sir|madam|mam|please|pls|plz)[\s,!.]+)+(?!(?:compass|there|buddy)[\s!.?]*$)/i;
 function expandShorthand(q) {
   const mathy = /\d\s*[-+*/=^]|[-+*/=^]\s*\d|\b(solve|equation|formula|variable)\b/i.test(q);
   let words = q.split(/(\s+)/), changed = false;
@@ -2514,7 +2516,7 @@ function memoryAnswer(q) {
   const pairs = [[/\b(what'?s|what is) my name\b|\bwho am i\b/, "name"], [/\bwhere do i work\b|\bwhich company do i work\b|\bwhere am i working\b|\bwhat is my (company|employer|office)\b|\bwho do i work for\b/, "work"],
                  [/\bwhat (is my (job|role)|do i do( for (a )?living)?)\b/, "role"], [/\bwhere do i (live|stay)\b|\bwhere am i (living|staying|based)\b/, "home"], [/\bwhere am i from\b/, "from"]];
   for (const [re, k] of pairs) if (re.test(s)) { const f = get(k); return f ? f.text.replace(/^Name: /, "Your name is ") + (f.history && f.history.length ? `\n(${f.history.map(h => h.text).join("; ")})` : "") : null; }
-  if (!IS_QUESTION.test(q) || /\b(you|your|yours|compass)\b/i.test(q)) return null;
+  if (!IS_QUESTION.test(q) || /\b(you|your|yours|compass)\b/i.test(q) || !/\b(my|mine|i|me|i'm|am i|do i|did i)\b/i.test(q)) return null;   // only questions about the user themselves
   const qt = mTokens(q); if (qt.length < 1) return null;
   let best = null, bs = 0;
   for (const f of memory.facts) {
