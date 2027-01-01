@@ -2508,7 +2508,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("compass." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("compass." + k, JSON.stringify(v)); } catch {} }
 };
-const SITE_VERSION = "3.8.8";
+const SITE_VERSION = "3.8.9";
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 

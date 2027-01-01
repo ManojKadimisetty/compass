@@ -112,6 +112,7 @@ Test sets are in [tests/](tests/).
 |---|---|
 | 3.8 | WebGPU engine (about 10× faster where the browser supports it, checked against the CPU first), Talk mode you can interrupt, Tools: agents, data-only plugins, website builder |
 | 3.8.7 | Accuracy release: fixed health guidance for symptoms, refuses account hacking, Wikipedia fact-box fallback when Wikidata has gaps (deputy CMs, film crew, box office, Bigg Boss), 9 new how-to guides, 21 common why/how answers, India's 2026 T20 World Cup. Tested on 50 unseen real-style questions: 34/50 before, 49/50 after; 186 code tests and a worker syntax check |
+| 3.8.9 | Code Studio: write and run Python (Pyodide, self-hosted), JavaScript and HTML in the browser; nothing leaves the device |
 | 3.8.8 | Weather from Open-Meteo (only the city's position is sent), films without a release date listed (announced dates from Wikipedia or a checked list in knowledge/announced.json), today's capitals only, IPL team answers, leave letters, common phrases in Hindi/Telugu/Tamil. Unseen set 4: 46/50 on first run, all 4 misses fixed; 199 code tests |
 | 3.7 | Live answers (posts, people, films, sports winners, currency), follow-ups, sports and cinema knowledge, thesaurus, safety refusals |
 | 3.6 | The Vault: locked, encrypted chats with picture password, safe dial, pattern, password or fingerprint |
