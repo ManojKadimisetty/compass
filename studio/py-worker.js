@@ -16,8 +16,10 @@ onmessage = async e => {
     if (r !== undefined && r !== null) postMessage({ type: "out", text: String(r) + "\n" });
     postMessage({ type: "done", ms: Math.round(performance.now() - t0) });
   } catch (err) {
-    const msg = String(err.message || err).split("\n").filter(l => !/File "\/lib\/python|_pyodide|^\s*\^+\s*$/.test(l) || /line \d+, in <module>/.test(l));
-    postMessage({ type: "err", text: msg.join("\n").replace(/File "<exec>"/g, "Your code") + "\n" });
+    // show only the part of the traceback that is about the user's code
+    const lines = String(err.message || err).split("\n"), k = lines.findIndex(l => /File "<exec>"/.test(l));
+    const shown = k >= 0 ? ["Traceback (most recent call last):", ...lines.slice(k)] : lines;
+    postMessage({ type: "err", text: shown.join("\n").replace(/File "<exec>"/g, "Your code").trimEnd() + "\n" });
     postMessage({ type: "done", ms: Math.round(performance.now() - t0), failed: true });
   }
 };
