@@ -3152,7 +3152,7 @@ if (SR) {
   talk.onclick = async () => { if (talkOn) return talkStop(); if (await voiceReady()) talkStart(); };
 }
 // In Talk mode every answer is read aloud, even when "read answers aloud" is off
-const _speakIfWanted = (text) => { if (talkOn) speak(text); else _speakIfWanted(text); };
+const _speakIfWanted = (text) => { if (talkOn || prefs.voice === "on") speak(text); };
 $("newBtn").onclick = () => { newChat(); document.body.classList.remove("side-open"); };
 $("themeBtn").onclick = $("themeBtn2").onclick = () => $("themes").showModal();
 $("aboutBtn").onclick = () => $("about").showModal();
