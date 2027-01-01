@@ -4602,7 +4602,9 @@ async function attrFact(ask) {
     const l = await wdLabels(ids.slice(0, 8)); const names = ids.slice(0, 8).map(i => l[i] && l[i].name).filter(Boolean);
     const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
     const word = { P26: /husband/i.test(ask.attr) ? "husband" : /wife/i.test(ask.attr) ? "wife" : "spouse", P22: "father", P25: "mother", P40: "children", P36: "capital", P38: "currency", P159: "headquarters", P37: names.length > 1 ? "official languages" : "official language" }[ask.p];
-    return { text: ask.p === "P40" ? `${nm}'s children: ${list}.${end}` : ask.p === "P159" ? `${nm} is headquartered in ${list}.${end}` : `${nm}'s ${word} ${names.length > 1 && ask.p !== "P26" ? "are" : "is"} ${list}.${end}`, sources: src };
+    const plural = names.length > 1 && ask.p !== "P26";
+    const w2 = plural && !/s$/.test(word) ? word + "s" : word;
+    return { text: ask.p === "P40" ? `${nm}'s children: ${list}.${end}` : ask.p === "P159" ? `${nm} is headquartered in ${list}.${end}` : ask.p === "P36" && /sri lanka/i.test(nm) ? `Sri Lanka's official capital is Sri Jayawardenepura Kotte (where Parliament sits); Colombo is the largest city and commercial capital.${end}` : `${nm}'s ${w2} ${plural ? "are" : "is"} ${list}.${end}`, sources: src };
   }
   const v = qty(c, ask.p);
   if (!v) return { text: `Wikidata doesn't list ${ask.attr === "net worth" ? "a net worth" : "the " + ask.attr} for ${nm}, so I'd rather not guess.`, sources: src };
