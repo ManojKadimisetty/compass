@@ -875,8 +875,10 @@ const CANNED = [
     "You're welcome! Ask me anything else."],
   [/^\s*(bye|goodbye|see you|good night|gn)\b/i,
     "Goodbye! Come back any time."],
-  [/^\s*(good (morning|afternoon|evening))\b/i,
-    "Good day to you too! What would you like to know?"],
+  [/^\s*good morning\b/i, "Good morning! What would you like to know today?"],
+  [/^\s*good afternoon\b/i, "Good afternoon! What would you like to know?"],
+  [/^\s*good evening\b/i, "Good evening! What would you like to know?"],
+  [/^\s*(wyd|wbu|hbu|sup|wassup|what are you doing|what r u doing|wat r u doing)\s*\??$/i, "Just here and ready to help. What are you up to?"],
   [/^\s*(hi+|hello+|hey+|hola|namaste|namaskar|yo)\b[\s,!.]*(compass|there|buddy)?[\s,!.]*$/i,
     "Hello! I'm Compass. What would you like to know?"],
   [/\bshould i\b.*\b(invest\w*|buy|sell|loan|borrow|shares?|stocks?|crypto\w*|bitcoin|mutual funds?|gold|sip|fd|insurance)\b/i,
@@ -890,8 +892,20 @@ const CANNED = [
   [/\bwhy are you called compass\b|\bwhy (the name )?compass\b/i,
     "A compass doesn't walk the path for you, it points you in the right direction. That's what I try to do: point you to the right answer and show where it came from."],
 ];
+const JOKES = [
+  "Why did the computer go to the doctor? Because it had a virus!",
+  "Why was the maths book sad? It had too many problems.",
+  "I told my Wi-Fi we needed to talk. Now it won't connect with me.",
+  "Why don't scientists trust atoms? Because they make up everything.",
+  "What do you call a fake noodle? An impasta.",
+  "Why did the scarecrow win an award? He was outstanding in his field.",
+  "Teacher: Why are you late? Student: Because of the sign. Teacher: What sign? Student: The one that says 'School ahead, go slow'.",
+  "Why did the student eat his homework? Because the teacher said it was a piece of cake.",
+  "My phone battery lasts longer than my New Year resolutions.",
+  "Why can't a bicycle stand on its own? It's two tired."];
 function cannedReply(q) {
   const s = String(q).replace(/’/g, "'");
+  if (/^\s*(tell|say|give)( me)? (a |another |one more )?(funny )?joke|^\s*(a )?joke( please)?\s*$|^\s*make me laugh\b/i.test(s)) return JOKES[Math.floor(Math.random() * JOKES.length)];
   // "hi compass, how are you" — answer the question part
   const rest = s.replace(/^\s*(hi+|hello+|hey+|namaste)\b[\s,!.]*(compass)?[\s,!.]*/i, "");
   for (const [re, reply] of CANNED) if (re.test(rest || s)) return reply;
@@ -1016,6 +1030,7 @@ function quickFact(q, F) {
   // "What is GST?" / "What does BHK mean in real estate?" -> the abbreviation's full form
   if ((m = s.match(/^what (?:is|are) (?:an? |the )?([a-z]{2,6})$/) || s.match(/^what does ([a-z0-9]{2,6}) (?:mean|stand for) in (?:.+)$/))) {
     const e = F.acronyms[m[1]];
+    for (const [pats, ans] of F.facts) if (pats.some(p => new RegExp(p).test(s))) return ans;   // an explanation beats a bare full form
     if (e && !(F.aliases[m[1]] && m[0].startsWith("what is"))) return `${m[1].toUpperCase()} stands for ${e}.`;
   }
   // Indian states and union territories
@@ -1146,6 +1161,9 @@ function fmtNum(v) {
 }
 function convertUnits(q) {
   const s = q.toLowerCase().replace(/,(?=\d{3})/g, "").replace(/[?]/g, "").trim();
+  // height like "5 feet 8 inches in cm" or 5'8"
+  const fi = s.match(/^(?:convert\s+|what is\s+)?(\d+)\s*(?:feet|foot|ft|')\s*(?:and\s+)?(\d+(?:\.\d+)?)\s*(?:inches|inch|in|")?\s+(?:to|in|into|=)\s+(cm|centimet(?:er|re)s?|m|met(?:er|re)s?)$/);
+  if (fi) { const cm = (+fi[1] * 12 + +fi[2]) * 2.54; return /^c/.test(fi[3]) ? `${fi[1]} ft ${fi[2]} in = ${(Math.round(cm * 10) / 10)} cm` : `${fi[1]} ft ${fi[2]} in = ${(Math.round(cm) / 100).toFixed(2)} m`; }
   let m = s.match(/^(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*([a-z°/ .]+?)\s+(?:to|in|into|=)\s+([a-z°/ .]+)$/) ||
           s.match(/^how many\s+([a-z°/ .]+?)\s+(?:are\s+)?(?:there\s+)?in\s+(?:an?\s+|one\s+)?(-?\d+(?:\.\d+)?)?\s*([a-z°/ .]+)$/);
   if (!m) return null;
@@ -1253,7 +1271,7 @@ function mathAnswer(q) {
       .replace(/(\d+(?:\.\d+)?)\s+squared/g, "($1**2)").replace(/(\d+(?:\.\d+)?)\s+cubed/g, "($1**3)")
       .replace(/\bplus\b/g, "+").replace(/\bminus\b/g, "-").replace(/\b(?:times|multiplied\s+by|into)\b/g, "*")
       .replace(/\bdivided\s+by\b/g, "/").replace(/[×x](?=\s*[\d(])/g, "*").replace(/÷/g, "/").replace(/\^/g, "**")
-      .replace(/\bmod(?:ulo)?\b/g, "%");
+      .replace(/\bmod(?:ulo)?\b/g, "%").replace(/\s*(?:to the power(?: of)?|raised to(?: the power(?: of)?)?|power)\s*/g, "**");
   }
   const check = expr.replace(/Math\.sqrt/g, "");
   if (!/\d/.test(check) || !/^[\d\s+\-*/%().]+$/.test(check) || !/[+\-*/%]|Math\.sqrt|\*\*/.test(expr)) return null;
@@ -1496,6 +1514,8 @@ function howTo(q, F) {
     if (sc > bs) { bs = sc; best = g; }
   }
   if (!best || bs < 0.6) return null;
+  const have = new Set(kTokens(best.title + " " + (best.keys || "")));
+  if ([...want].some(w => w.length >= 7 && !have.has(w))) return null;   // "resignation letter" must not get the cover-letter guide
   return `Here's how to ${best.title}:\n` + best.steps.map((x, i) => `${i + 1}. ${x}`).join("\n") + (best.note ? "\n\n" + best.note : "");
 }
 function everydayTool(q, F) {
@@ -1781,7 +1801,7 @@ function timeAnswer(q, now, P) {
   }
   if (!P) return null;
   // time zone of a place
-  m = s.match(/^(?:what|which) (?:is the )?time ?zone (?:is |does )?(.+?)(?: in| use| follow| have)?$/) || s.match(/^(?:time ?zone|timezone) (?:of|in|for) (.+)$/) || s.match(/^(.+?) time ?zone$/);
+  m = s.match(/^(?:what|which) (?:is the )?time ?zone (?:of |in |for |is |does )?(.+?)(?: in| use| follow| have)?$/) || s.match(/^(?:time ?zone|timezone) (?:of|in|for) (.+)$/) || s.match(/^(.+?) time ?zone$/);
   if (m) { const p = P.find(m[1]); if (p && p.tz) return { text: `${placeName(p).replace(/^t/, "T")} ${p.multi ? "has more than one time zone. Its capital, " + p.capital + ", uses" : "uses"} ${tzLabel(p.tz, now)}.`, tool: "World clock" }; }
   // difference between two places
   m = s.match(/^(?:what is )?(?:the )?time difference (?:between )?(.+?) (?:and|&|vs|to|from) (.+)$/) || s.match(/^how (?:many hours|much time) (?:is )?(.+?) (?:ahead of|behind|from) (.+?)(?: in time)?$/);
@@ -1865,7 +1885,7 @@ const IS_DESKTOP = !!window.__TAURI_INTERNALS__ || /^tauri/.test(location.protoc
 try { if (/^https?:$/.test(location.protocol) || IS_DESKTOP) MODEL_BASE = new URL("model/", location.href).href; } catch {}
 const workerSrc = document.getElementById("engine").textContent +
   "\nconst BASE = " + JSON.stringify(MODEL_BASE) + ";" + `
-let model, tok, stopFlag = false, K = null, HIST = false, FACTS = null, DOCS = null, SPELL = null, PLACES = null, FIXED = null;
+let model, tok, stopFlag = false, K = null, HIST = false, FACTS = null, DOCS = null, SPELL = null, PLACES = null, FIXED = null, SYN = null;
 const _post = postMessage;
 postMessage = (m) => _post(m && m.type === "done" && FIXED ? Object.assign({ fixed: FIXED }, m) : m);
 function loadExtras() {   // word list and city table, fetched once in the background after the model is ready
@@ -1950,6 +1970,21 @@ async function ask(q, hist) {
     const slang = SLANG[sl];
     const text = senses ? formatDefinition(sl, senses.slice(0, 2)) + "\\nIn slang: " + slang : slangHead(sl) + " (slang): " + slang;
     return postMessage({ type: "done", text, kind: "Slang dictionary", sources: senses ? [{ label: "WordNet", url: "https://wordnet.princeton.edu/" }] : undefined });
+  }
+  // synonyms and opposites: "synonym of happy", "opposite of brave"
+  const sy = q.toLowerCase().replace(/[?!.]+$/, "").trim().match(/^(?:what (?:is|are) |what's |give me |tell me |list )?(?:a |an |the |some )?(synonyms?|antonyms?|opposites?|another word|other words?|similar words?) (?:of|for|to) (?:the word )?["']?([a-z-]+)["']?$|^([a-z-]+) (synonyms?|antonyms?|opposite)$/);
+  if (sy) {
+    const kind = sy[1] || sy[4], w = sy[2] || sy[3];
+    try {
+      if (!SYN) SYN = await fetchJson(new URL("../knowledge/syn.json.gz", BASE).href);
+      const e = SYN[w], opp = /^(antonym|opposite)/.test(kind);
+      if (e && (opp ? e[1].length : e[0].length)) {
+        const list = (opp ? e[1] : e[0]).slice(0, 6);
+        const other = opp ? e[0].slice(0, 4) : e[1].slice(0, 2);
+        const text = (opp ? "Opposites of " : "Words similar to ") + "\u201c" + w + "\u201d: " + list.join(", ") + "." + (other.length ? (opp ? " (Similar words: " : " (Opposite: ") + other.join(", ") + ".)" : "");
+        return postMessage({ type: "done", text, kind: "Thesaurus", sources: [{ label: "WordNet", url: "https://wordnet.princeton.edu/" }] });
+      }
+    } catch (err) {}
   }
   // agents: hand exact jobs to a tool and say which one was used
   const tool = useTool(q, new Date());
@@ -2127,6 +2162,7 @@ const TILES = [
   ["🧮", "#eef1f6", "Maths", "What is 15% of 2400?"], ["🧭", "#f4ecf2", "Meet Compass", "Who are you?"],
 ];
 let pendingSafety = null;
+let pageReadAs = null;
 let chats = store.get("chats", []), current = null, ready = false, busy = false, bubble = null;
 const chatEl = $("chat"), input = $("input"), send = $("send"), main = $("main");
 
@@ -2239,10 +2275,13 @@ function ask(q) {
       .catch(err => replyLocal("That didn't work: " + (err && err.message || err), "🌐 Browser agent"));
     return;
   }
+  pageReadAs = null;
+  // follow-ups: "what about Germany", "how old is he"
+  if (typeof rewriteFollow === "function") { const fq = rewriteFollow(q); if (fq !== q) { q = fq; pageReadAs = fq; } }
   // "I asked the name", "that's wrong": a complaint about the last answer, not a new question
   if (typeof COMPLAINT_RE !== "undefined" && COMPLAINT_RE.test(q)) {
     const pq = previousQuestion();
-    if (pq && officeAsk(pq)) q = pq;
+    if (pq && officeAsk(pq)) { q = pq; pageReadAs = pq; }
     else return replyLocal(pq ? `Sorry, I answered the wrong thing there. You asked: "${pq}". I'm a small model and I matched the wrong article. Could you ask it another way, with a bit more detail? For facts that change, like who holds a post, keep Online switched on.` : "Sorry about that. Could you ask your question again with a bit more detail?", "🧭 Compass");
   }
   // Whole memory: forget on request, learn facts the user states, answer from what they taught
@@ -2263,7 +2302,23 @@ function ask(q) {
     officeHolder(office).then(r => r ? replyLocal(r.text, "🌐 Online · Wikidata", r.sources) : noHolder()).catch(noHolder);
     return;
   }
-  const LOCAL_FIRST = /\b(time|date|day|year|month|timezone|time ?zone|distance|how far|km|kms|miles|where am i|my location|mean|meaning|stand for)\b/i.test(q) && !/\b(news|headlines?|score|who won|match|election|price|rate|weather)\b/i.test(q);
+  // a person's age, birthday or birthplace
+  const person = prefs.online && typeof personAsk === "function" ? personAsk(q) : null;
+  if (person) {
+    setBubble("Looking this up…", true);
+    personFact(person).then(r => r ? replyLocal(r.text, "🌐 Online · Wikidata", r.sources) : toModel()).catch(toModel);
+    return;
+  }
+  // money in another currency, at today's rate
+  const cur = typeof currencyAsk === "function" ? currencyAsk(q) : null;
+  if (cur) {
+    if (!prefs.online) return replyLocal("Exchange rates change every day, so I need to check online for that. Tap Offline at the top to switch to Online, then ask again. Only the two currency codes are sent.", "📴 Offline");
+    const noRate = () => replyLocal("I couldn't get today's exchange rate just now. Please try again in a moment.", "🌐 Online");
+    setBubble("Getting today's rate…", true);
+    currencyRate(cur).then(r => r ? replyLocal(r.text, "🌐 Online · Exchange rate", r.sources) : noRate()).catch(noRate);
+    return;
+  }
+  const LOCAL_FIRST = /\b(time|date|day|year|month|timezone|time ?zone|distance|how far|km|kms|miles|where am i|my location|mean|meaning|stand for|credit score|cibil)\b/i.test(q) && !/\b(news|headlines?|score|who won|match|election|price|rate|weather)\b/i.test(q);
   if (prefs.online && ONLINE_RE.test(q) && !LOCAL_FIRST) {
     setBubble("Looking this up online…", true);
     onlineAnswer(q).then(r => r ? replyLocal(r.text, "🌐 Online", r.sources) : toModel()).catch(toModel);
@@ -2274,7 +2329,7 @@ function ask(q) {
 }
 function replyLocal(text, kind, sources) {
   setBubble(text, false);
-  const rec = { role: "assistant", text, kind, sources };
+  const rec = { role: "assistant", text, kind, sources, fixed: pageReadAs || undefined };
   addExtras(rec); current.msgs.push(rec); store.set("chats", chats); saveChatFile(current); memCount();
   if (typeof vaultSuggest === "function") { const lastQ = current.msgs.slice().reverse().find(m => m.role === "user"); if (lastQ) vaultSuggest(lastQ.text); }
   pendingSafety = null; busy = false; bubble = null; updateSend(); input.focus();
@@ -2301,7 +2356,7 @@ worker.onmessage = (e) => {
     const text = (d.text || "").replace(/^\s+/, "") || (d.type === "done" ? "…" : "");
     setBubble(text, d.type === "partial");
     if (d.type === "done") {
-      const rec = { role: "assistant", text, note: pendingSafety ? pendingSafety.kind : undefined, sources: d.sources, kind: d.kind, stopped: d.stopped || undefined, fixed: d.fixed };
+      const rec = { role: "assistant", text, note: pendingSafety ? pendingSafety.kind : undefined, sources: d.sources, kind: d.kind, stopped: d.stopped || undefined, fixed: d.fixed || pageReadAs || undefined };
       addExtras(rec);
       if (pendingSafety) addNote(pendingSafety.note, false);
       current.msgs.push(rec); current.updated = Date.now(); store.set("chats", chats); saveChatFile(current);
@@ -2450,7 +2505,7 @@ function memoryAnswer(q) {
   const pairs = [[/\b(what'?s|what is) my name\b|\bwho am i\b/, "name"], [/\bwhere do i work\b|\bwhich company do i work\b|\bwhere am i working\b|\bwhat is my (company|employer|office)\b|\bwho do i work for\b/, "work"],
                  [/\bwhat (is my (job|role)|do i do( for (a )?living)?)\b/, "role"], [/\bwhere do i (live|stay)\b|\bwhere am i (living|staying|based)\b/, "home"], [/\bwhere am i from\b/, "from"]];
   for (const [re, k] of pairs) if (re.test(s)) { const f = get(k); return f ? f.text.replace(/^Name: /, "Your name is ") + (f.history && f.history.length ? `\n(${f.history.map(h => h.text).join("; ")})` : "") : null; }
-  if (!IS_QUESTION.test(q)) return null;
+  if (!IS_QUESTION.test(q) || /\b(you|your|yours|compass)\b/i.test(q)) return null;
   const qt = mTokens(q); if (qt.length < 1) return null;
   let best = null, bs = 0;
   for (const f of memory.facts) {
@@ -3537,7 +3592,10 @@ function officeAsk(q) {
   const s = q.trim().replace(/[?!.]+$/, "");
   let m = s.match(OFFICE_RE), role, place;
   if (m) { role = m[1]; place = m[2]; }
-  else if ((m = s.match(OFFICE_RE2)) && /^(who|the|current|present)\b/i.test(s) || (m && /\b(name|now|today|currently)$/i.test(s))) { role = m[2] || m[4]; place = m[1] || m[3]; }
+  else {
+    const s2 = s.replace(/^(?:who(?:'s| is| are)|tell me|name)\s+/i, "").replace(/^(?:the\s+)?(?:current\s+|present\s+)?/i, "");
+    if (s2 !== s || /\b(name|now|today|currently)$/i.test(s)) { m = s2.match(OFFICE_RE2); if (m) { role = m[2] || m[4]; place = m[1] || m[3]; } }
+  }
   if (!role || !place) return null;
   place = place.replace(/^(the)\s+/i, "").replace(/\b(currently|now|today)\b/ig, "").trim();
   if (place.split(/\s+/).length > 6 || /\b(is|are|was|do|does|did|how|why|what)\b/i.test(place)) return null;
@@ -3620,6 +3678,80 @@ function previousQuestion() {
   const us = current.msgs.filter(m => m.role === "user");
   for (let i = us.length - 2; i >= 0; i--) if (!COMPLAINT_RE.test(us[i].text.trim())) return us[i].text;
   return null;
+}
+// Follow-ups worked out from the last turn: "what about Germany", "how old is he"
+function lastTurn() {
+  if (!current) return null;
+  const m = current.msgs;
+  for (let i = m.length - 2; i >= 1; i--) if (m[i].role === "assistant" && m[i - 1].role === "user" && !COMPLAINT_RE.test(m[i - 1].text)) return { q: m[i - 1].text, a: m[i].text || "" };
+  return null;
+}
+function rewriteFollow(q) {
+  const t = lastTurn(); if (!t) return q;
+  const s = q.trim().replace(/[?!.]+$/, "");
+  // "what about Germany" / "and Telangana" / "how about the UK": same question, new subject
+  let m = s.match(/^(?:and|what about|how about|same for|and for|what of)\s+(?:the\s+)?(.+)$/i);
+  if (m && m[1].split(/\s+/).length <= 4 && !/^(who|what|when|where|why|how|is|are|do|does)\b/i.test(m[1])) {
+    const p = t.q.trim().replace(/[?!.]+$/, "");
+    const mm = p.match(/^(.*\b(?:of|in|for|from|about|is|are)\s+(?:the\s+)?)(.+)$/i);
+    if (mm) return mm[1] + m[1];
+  }
+  // he / she / his / her -> the person named in the last answer ("Sundar Pichai is the CEO of Google...")
+  const person = (t.a.match(/^([A-Z][\w.'-]+(?:\s+[A-Z][\w.'-]+){0,4}) (?:is|was|are|were) (?:the|an?|one|also)\b/) || [])[1];
+  if (person && /\b(he|she|him|her|his|hers)\b/i.test(s) && s.split(/\s+/).length <= 10)
+    return s.replace(/\b(his|her)\b(?=\s+\w)/i, person + "'s").replace(/\b(he|she|him|her|hers)\b/i, person);
+  return q;
+}
+// A person's age, birthday and birthplace, looked up live (Online)
+const PERSON_RE = [[/^how old is (.+)$/i, "age"], [/^what is (?:the )?age of (.+)$/i, "age"], [/^(?:what is )?(.+?)'s age$/i, "age"], [/^when (?:was|is) (.+?) born$/i, "born"], [/^(?:what is |when is )?(.+?)'s (?:birthday|date of birth|birth date)$/i, "born"], [/^where (?:was|is) (.+?) born$/i, "place"], [/^(?:is )?(.+?) (?:still )?alive$/i, "alive"]];
+function personAsk(q) {
+  const s = q.trim().replace(/[?!.]+$/, "");
+  for (const [re, what] of PERSON_RE) { const m = s.match(re); if (m && m[1].split(/\s+/).length <= 5 && !/\b(you|your|i|my|me|the (earth|universe|sun|moon))\b/i.test(m[1])) return { name: m[1].replace(/^(the\s+)/i, ""), what }; }
+  return null;
+}
+async function personFact(ask) {
+  const found = await getJson(WD + "action=wbsearchentities&language=en&type=item&limit=5&search=" + encodeURIComponent(ask.name));
+  for (const it of (found.search || []).slice(0, 4)) {
+    const e = await getJson(WD + "action=wbgetentities&props=claims|labels&languages=en&ids=" + it.id);
+    const c = e.entities[it.id].claims || {};
+    if (!(c.P31 || []).some(x => x.mainsnak.datavalue && x.mainsnak.datavalue.value.id === "Q5")) continue;   // people only
+    const name = e.entities[it.id].labels.en ? e.entities[it.id].labels.en.value : it.label;
+    const t = k => c[k] && c[k][0].mainsnak.datavalue ? c[k][0].mainsnak.datavalue.value.time : "";
+    const born = t("P569"), died = t("P570");
+    const src = [{ label: name + " · Wikidata", url: "https://www.wikidata.org/wiki/" + it.id }];
+    const ymd = x => { const m = x.match(/^\+?(\d{4})-(\d{2})-(\d{2})/); return m ? [+m[1], +m[2], +m[3]] : null; };
+    const ageAt = (b, d) => { let a = d[0] - b[0]; if (d[1] < b[1] || (d[1] === b[1] && d[2] < b[2])) a--; return a; };
+    const now = new Date(), today = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+    if (ask.what === "place") {
+      const pid = c.P19 && c.P19[0].mainsnak.datavalue && c.P19[0].mainsnak.datavalue.value.id; if (!pid) return null;
+      const l = await wdLabels([pid]); return { text: `${name} was born in ${l[pid].name}${born ? ", on " + wdTime(born) : ""}.`, sources: src };
+    }
+    const b = born && ymd(born); if (!b) return null;
+    if (ask.what === "born") return { text: `${name} was born on ${wdTime(born)}.${died ? ` ${name.split(" ")[0]} died on ${wdTime(died)}.` : ""}`, sources: src };
+    if (died) { const d = ymd(died); return { text: `${name} died on ${wdTime(died)}, aged ${ageAt(b, d)}. (Born ${wdTime(born)}.)`, sources: src }; }
+    if (ask.what === "alive") return { text: `Yes, as far as Wikidata shows, ${name} is alive: it lists no date of death. (Born ${wdTime(born)}.)`, sources: src };
+    return { text: b[1] && b[2] && born.slice(6, 8) !== "00" ? `${name} is ${ageAt(b, today)} years old (born ${wdTime(born)}).` : `${name} was born in ${b[0]}, so is about ${today[0] - b[0]} years old.`, sources: src };
+  }
+  return null;
+}
+// Currency conversion with today's rate (Online). Only the two currency codes are sent.
+const CUR = { usd: "USD", dollar: "USD", dollars: "USD", "$": "USD", inr: "INR", rupee: "INR", rupees: "INR", rs: "INR", "₹": "INR", eur: "EUR", euro: "EUR", euros: "EUR", gbp: "GBP", pound: "GBP", pounds: "GBP", aed: "AED", dirham: "AED", dirhams: "AED", jpy: "JPY", yen: "JPY", sgd: "SGD", aud: "AUD", cad: "CAD", sar: "SAR", riyal: "SAR", cny: "CNY", yuan: "CNY", chf: "CHF", myr: "MYR", thb: "THB", kwd: "KWD", qar: "QAR" };
+function currencyAsk(q) {
+  const s = q.toLowerCase().replace(/,(?=\d{3})/g, "").replace(/[?]/g, "").trim().replace(/^(?:convert|what is|how much is|how many rupees is)\s+/, "");
+  const m = s.match(/^([$₹]?)\s*(\d+(?:\.\d+)?)\s*(k|lakh|lakhs)?\s*([a-z$₹]+)?\s+(?:to|in|into|=)\s+([a-z₹$]+)$/) || s.match(/^(?:one|1)?\s*([a-z]+)\s+(?:to|in)\s+([a-z]+)$/);
+  if (!m) return null;
+  if (m.length === 3) { const a = CUR[m[1]], b = CUR[m[2]]; return a && b && a !== b ? { amt: 1, from: a, to: b } : null; }
+  const from = CUR[m[4] || m[1]], to = CUR[m[5]];
+  if (!from || !to || from === to) return null;
+  const amt = +m[2] * (m[3] === "k" ? 1e3 : m[3] ? 1e5 : 1);
+  return { amt, from, to };
+}
+async function currencyRate(c) {
+  const j = await getJson("https://open.er-api.com/v6/latest/" + c.from);
+  const r = j && j.rates && j.rates[c.to]; if (!r) return null;
+  const v = c.amt * r, fmt = (x, code) => (code === "INR" ? x.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : x.toLocaleString("en-US", { maximumFractionDigits: 2 })) + " " + code;
+  const when = j.time_last_update_utc ? new Date(j.time_last_update_utc).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "today";
+  return { text: `${fmt(c.amt, c.from)} = ${fmt(v, c.to)}\n(1 ${c.from} = ${r.toFixed(4)} ${c.to}, rate from ${when}. Banks and cards charge a little more.)`, sources: [{ label: "ExchangeRate-API (open access)", url: "https://www.exchangerate-api.com/docs/free" }] };
 }
 
 </script>
