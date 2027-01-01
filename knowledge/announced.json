@@ -1,0 +1,6 @@
+{
+  "note": "Announced release dates for films that Wikidata and Wikipedia don't have yet. Each entry is checked against published news before it is added, with the source kept here.",
+  "films": [
+    { "title": "Spirit", "aliases": ["spirit movie", "spirit film", "prabhas spirit"], "date": "2027-10-29", "cast": ["Prabhas", "Triptii Dimri"], "director": "Sandeep Reddy Vanga", "announced": "2026-10-18", "source": "https://www.hollywoodreporterindia.com/amp/story/features/insight/prabhas-and-sandeep-reddy-vangas-spirit-announces-diwali-2027-arrival-ramayana-part-2-likely-to-be-pushed" }
+  ]
+}

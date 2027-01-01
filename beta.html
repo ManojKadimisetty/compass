@@ -2728,6 +2728,8 @@ function ask(q) {
     if (pa) return replyLocal(pa.text, pa.kind);
   }
   const toModel = () => { pageAskQ = q; worker.postMessage({ type: "ask", q, hist: historyFor(current) }); };
+  const an = prefs.online && typeof announcedAsk === "function" ? announcedAsk(q) : null;
+  if (an) return replyLocal(an.text, an.kind, an.sources);
   const ph = typeof phraseAnswer === "function" ? phraseAnswer(q) : null;
   if (ph) return replyLocal(ph, "🗣 Phrases");
   // Weather: Online only; the city's position is worked out on this device
@@ -4749,6 +4751,7 @@ async function filmsOf(ask) {
   if (!rows.length) return { text: `Wikidata doesn't list films for ${nm}.`, sources: [{ label: nm + " · Wikidata", url: "https://www.wikidata.org/wiki/" + e.id }] };
   const today = new Date().toISOString().slice(0, 10);
   // films Wikidata has no date for: Wikipedia's fact box often has the announced one ("Spirit", 29 October 2027)
+  for (const r of rows.filter(r => !r.date)) { const a = typeof announcedFor === "function" ? announcedFor(r.title, nm) : null; if (a) { r.date = a.date; r.key = a.date; r.ann = true; } }
   for (const r of rows.filter(r => !r.date).slice(0, 4)) {
     try {
       const e2 = await getJson(WD + "action=wbgetentities&props=sitelinks&sitefilter=enwiki&ids=" + r.id); const sl = e2.entities[r.id].sitelinks;
@@ -4759,13 +4762,31 @@ async function filmsOf(ask) {
   }
   rows.sort((x, y) => y.key.localeCompare(x.key));
   const upcoming = rows.filter(r => r.key > today).reverse(), released = rows.filter(r => r.key <= today);
-  const fmt = r => `${r.title} (${r.date ? wdTime("+" + r.date + "T00:00:00Z") + (r.wp ? ", announced date from Wikipedia" : "") : r.yr || "date not announced"})`;
+  const fmt = r => `${r.title} (${r.date ? wdTime("+" + r.date + "T00:00:00Z") + (r.wp ? ", announced date from Wikipedia" : r.ann ? ", announced date" : "") : r.yr || "date not announced"})`;
   let text = "";
   if (upcoming.length) text += `Upcoming: ${upcoming.slice(0, 3).map(fmt).join("; ")}.\n`;
   if (released.length) text += `Latest released: ${released.slice(0, ask.when ? 2 : 6).map(fmt).join("; ")}.`;
   return { text: `${nm}'s films, newest first:\n${text.trim()}\nFrom Wikidata; announced films can be delayed or renamed.`, sources: [{ label: nm + " · Wikidata", url: "https://www.wikidata.org/wiki/" + e.id }] };
 }
 // Things Compass can't look up yet: say so plainly instead of reading out an unrelated article
+/* ---------- Announced release dates kept on the site (knowledge/announced.json), for films the open databases don't list yet ---------- */
+let ANNOUNCED = [];
+if (typeof location !== "undefined") fetch(new URL("knowledge/announced.json", location.href).href, { cache: "no-cache" }).then(r => r.json()).then(j => { ANNOUNCED = j.films || []; }).catch(() => {});
+function announcedFor(title, person) {
+  const t = String(title).toLowerCase().trim();
+  return ANNOUNCED.find(f => f.title.toLowerCase() === t && (!person || (f.cast || []).concat(f.director || []).some(n => n.toLowerCase() === String(person).toLowerCase()))) || null;
+}
+function announcedAsk(q) {
+  const s = q.toLowerCase().replace(/[?!.]+$/, "").trim();
+  if (!/\b(release|releasing|release date|when (is|does|will)|coming|date)\b/.test(s)) return null;
+  const subj = s.replace(/\b(what is|what's|when is|when does|when will|the|release date|release|releasing|releases|date|of|movie|film|coming out|coming|come out|will|is|does|in theatres|theatres|out)\b/g, " ").replace(/\s+/g, " ").trim();
+  for (const f of ANNOUNCED) for (const n of [f.title.toLowerCase(), ...(f.aliases || []), ...(f.cast || []).map(c => c.toLowerCase() + " " + f.title.toLowerCase())]) if (subj === n.replace(/\b(movie|film)\b/g, "").replace(/\s+/g, " ").trim()) {
+
+    const d = new Date(f.date + "T00:00:00Z"), when = d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    return { text: `${f.title}${f.cast ? ` (${f.cast.join(", ")}${f.director ? `; directed by ${f.director}` : ""})` : ""} ${d > new Date() ? "is due to release" : "was due to release"} on ${when}${f.announced ? `, as announced on ${new Date(f.announced + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}` : ""}. Announced dates can still move.`, kind: "🌐 Online · Cinema", sources: f.source ? [{ label: "Release announcement", url: f.source }] : [] };
+  }
+  return null;
+}
 /* ---------- Common phrases in Hindi, Telugu and Tamil (checked by hand; Compass can't translate full sentences yet) ---------- */
 const PHRASES = {
   "good morning": ["सुप्रभात (suprabhat)", "శుభోదయం (shubhodayam)", "காலை வணக்கம் (kaalai vanakkam)"],
