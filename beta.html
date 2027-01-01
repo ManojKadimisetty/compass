@@ -1019,10 +1019,49 @@ const THE = /^(united|netherlands|philippines|bahamas|gambia|maldives|czech|domi
 const cname = n => (THE.test(n) ? "the " : "") + n;
 const endDot = t => t.replace(/\.+$/, "") + ".";
 const listWords = a => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+/* ---- sports winners kept on the device (past tournaments never change) ---- */
+function sportsAnswer(s, F) {
+  const W = F && F.winners; if (!W) return null;
+  const has = (re) => re.test(s);
+  let keys = [];
+  if (has(/\b(ipl|indian premier league)\b/)) keys = ["ipl"];
+  else if (has(/\bchampions trophy\b/)) keys = ["ct"];
+  else if (has(/\b(wtc|world test championship)\b/)) keys = ["wtc"];
+  else if (has(/\bt20 world cups?\b|\bt20 wc\b|\bworld t20\b/)) keys = ["t20"];
+  else if (has(/\b(fifa|football|soccer) world cups?\b|\bworld cups? (of |in )?(football|soccer)\b|\bfifa\b/)) keys = ["fifa"];
+  else if (has(/\b(cricket|odi|one day) world cups?\b|\bworld cups? (of |in )?cricket\b/)) keys = ["odi"];
+  else if (has(/\bworld cups?\b/)) keys = ["odi", "t20", "fifa"];
+  if (!keys.length) return null;
+  const year = (s.match(/\b(19[3-9]\d|20[0-4]\d)\b/) || [])[1];
+  const team = (x) => x.toLowerCase().replace(/\b(the|team)\b/g, "").replace(/\s+/g, " ").trim();
+  // "who won the 2011 world cup"
+  if (year && /\b(who|which (team|country)|winner|won|champion)/.test(s)) {
+    const got = keys.map(k => W[k].w[year] ? `${W[k].name} ${year}: ${W[k].w[year]}` : null).filter(Boolean);
+    if (got.length === 1) return `${got[0].split(": ")[1]} won the ${year} ${W[keys.find(k => W[k].w[year])].name}.`;
+    if (got.length > 1) return "Which one do you mean?\n" + got.map(x => "• " + x).join("\n");
+    return null;   // not on the device (for example a tournament after 2025): Online mode looks it up
+  }
+  // "how many times has CSK won the IPL" / "how many world cups has India won"
+  const ALIAS = { csk: "chennai super kings", mi: "mumbai indians", kkr: "kolkata knight riders", rcb: "royal challengers bengaluru", srh: "sunrisers hyderabad", rr: "rajasthan royals", gt: "gujarat titans", dc: "deccan chargers", "royal challengers bangalore": "royal challengers bengaluru" };
+  let m = s.match(/^how many (?:(?:fifa|football|ipl|t20|cricket|odi|icc) )?(?:times|titles|trophies|world cups|cups)? ?(?:has|have|did) (.+?) (?:won|win)\b/) || s.match(/^how many (?:world cups|ipl titles|ipl trophies|ipl cups|titles|trophies) (?:has|have|did) (.+?)(?: won| win)?$/);
+  if (m) {
+    const who = ALIAS[team(m[1])] || team(m[1]);
+    const lines = keys.map(k => { const yrs = Object.entries(W[k].w).filter(([, t]) => team(t).startsWith(who) || team(t) === who).map(([y]) => y); return yrs.length ? `${W[k].name}: ${yrs.length} (${yrs.join(", ")})` : null; }).filter(Boolean);
+    const name = who.replace(/\b[a-z]/g, c => c.toUpperCase());
+    if (lines.length) return `${name} has won:\n` + lines.map(x => "• " + x).join("\n") + (keys.includes("ipl") || keys.includes("t20") || keys.includes("fifa") ? "\n(Kept on this device up to 2025. With Online on, ask about a newer season by its year.)" : "");
+    return `I don't have a title for ${name} in my list${keys.length === 1 ? " of " + W[keys[0]].name + " winners" : ""} (kept up to 2025).`;
+  }
+  // "list of IPL winners" / "all world cup winners"
+  if (/\b(list|all|winners list|list of winners|every)\b/.test(s) && /\bwinners?\b/.test(s)) {
+    return keys.map(k => `${W[k].full} winners:\n` + Object.entries(W[k].w).map(([y, t]) => `${y}: ${t}`).join("\n")).join("\n\n") + "\n\n(Kept on this device up to 2025.)";
+  }
+  return null;
+}
 function quickFact(q, F) {
   if (!F) return null;
   const s = normQ(q);
   let m;
+  const sp = sportsAnswer(s, F); if (sp) return sp;
   // acronyms: "what does CPU stand for", "full form of GST", "UPI full form"
   if ((m = s.match(/^(?:what does |what do )?(?:the )?([a-z0-9]{2,6}) (?:stand for|stands for|full form|fullform|mean)$/) ||
            s.match(/^(?:what is )?(?:the )?(?:full form|fullform|expansion|abbreviation) (?:of )?([a-z0-9]{2,6})$/))) {
@@ -2304,20 +2343,14 @@ function ask(q) {
   const fromMem = memoryAnswer(q);
   if (fromMem) return replyLocal(fromMem, "🧠 From your memory");
   const toModel = () => worker.postMessage({ type: "ask", q, hist: historyFor(current) });
-  // Who holds a post right now: looked up live, because it changes over time
-  const office = typeof officeAsk === "function" ? officeAsk(q) : null;
-  if (office) {
+  // Live lookups (Online): who holds a post, films, tournament winners, a person's age or team
+  const live = typeof liveKind === "function" ? liveKind(q) : null;
+  if (live && (prefs.online || live.office)) {
     if (!prefs.online) return replyLocal("Who holds a post changes over time, so I need to check online for that. Tap Offline at the top to switch to Online, then ask again. Only your search words are sent; your chats and memory stay on this device.", "📴 Offline");
-    setBubble("Checking who holds this post now…", true);
-    const noHolder = () => replyLocal(`I couldn't find who is the ${office.role} of ${office.place} right now. Wikidata doesn't list a current holder for that, and I'd rather not guess, because I'm a small model and my own guess could be out of date. Try the full name of the organisation, for example "CEO of Tata Motors Limited".`, "🌐 Online");
-    officeHolder(office).then(r => r ? replyLocal(r.text, "🌐 Online · Wikidata", r.sources) : noHolder()).catch(noHolder);
-    return;
-  }
-  // a person's age, birthday or birthplace
-  const person = prefs.online && typeof personAsk === "function" ? personAsk(q) : null;
-  if (person) {
+    const office = live.office && !live.film && !live.winner ? live.office : null;
+    const fallback = () => office ? replyLocal(`I couldn't find who is the ${office.role} of ${office.place} right now. Wikidata doesn't list a current holder for that, and I'd rather not guess, because I'm a small model and my own guess could be out of date. Try the full name of the organisation, for example "CEO of Tata Motors Limited".`, "🌐 Online") : toModel();
     setBubble("Looking this up…", true);
-    personFact(person).then(r => r ? replyLocal(r.text, "🌐 Online · Wikidata", r.sources) : toModel()).catch(toModel);
+    liveLookup(live).then(r => r ? replyLocal(r.text, r.kind, r.sources) : fallback()).catch(fallback);
     return;
   }
   // money in another currency, at today's rate
@@ -3768,6 +3801,181 @@ async function currencyRate(c) {
   const v = c.amt * r, fmt = (x, code) => (code === "INR" ? x.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : x.toLocaleString("en-US", { maximumFractionDigits: 2 })) + " " + code;
   const when = j.time_last_update_utc ? new Date(j.time_last_update_utc).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "today";
   return { text: `${fmt(c.amt, c.from)} = ${fmt(v, c.to)}\n(1 ${c.from} = ${r.toFixed(4)} ${c.to}, rate from ${when}. Banks and cards charge a little more.)`, sources: [{ label: "ExchangeRate-API (open access)", url: "https://www.exchangerate-api.com/docs/free" }] };
+}
+/* ---------- Cinema and sports, looked up live (website v3.7) ----------
+   Films: director, cast, music, release date, producer, writer, box office, length.
+   Sports: tournament winners by year (and the newest season), and which team a player is in now. */
+const FILM_TYPES = new Set(["Q11424", "Q24869", "Q229390", "Q202866", "Q506240", "Q5398426", "Q1259759", "Q24862", "Q117467246", "Q93204", "Q1261214"]);
+const FILM_ASKS = [
+  [/^(?:who (?:is|was) the )?(?:director) of (?:the )?(?:movie |film )?(.+)$/i, "director"], [/^who directed (?:the )?(?:movie |film )?(.+)$/i, "director"], [/^(.+?) (?:movie |film )?director(?: name)?$/i, "director"],
+  [/^(?:who (?:is|was) the )?music (?:director|composer) (?:of|for) (?:the )?(?:movie |film )?(.+)$/i, "music"], [/^who (?:composed|gave|did) (?:the )?music (?:for|of|in) (?:the )?(?:movie |film )?(.+)$/i, "music"], [/^(.+?) music director$/i, "music"],
+  [/^(?:who (?:are|is|were) (?:the )?)?(?:cast|star cast|actors|main actors|lead actors?|hero|heroine|lead roles?) (?:of|in) (?:the )?(?:movie |film )?(.+)$/i, "cast"], [/^who (?:acted|starred|stars|played|act) in (?:the )?(?:movie |film )?(.+)$/i, "cast"], [/^(.+?) (?:movie |film )?(?:cast|hero|heroine|actors)$/i, "cast"],
+  [/^when (?:was|is|did|will) (?:the )?(?:movie |film )?(.+?) (?:released|release|come out|coming out|releasing|be released|hit (?:the )?theatres)$/i, "release"], [/^(?:what is the )?release date of (?:the )?(?:movie |film )?(.+)$/i, "release"], [/^(.+?) (?:movie |film )?release date$/i, "release"],
+  [/^who produced (?:the )?(?:movie |film )?(.+)$/i, "producer"], [/^(?:who (?:is|was) the )?producer of (?:the )?(?:movie |film )?(.+)$/i, "producer"],
+  [/^who wrote (?:the )?(?:movie|film|screenplay of|story of the movie|script of) (.+)$/i, "writer"],
+  [/^(?:what is |what was )?(?:the )?(?:box office|box-office|total collection|worldwide collection|collection|gross|box office collection) (?:of )?(?:the )?(?:movie |film )?(.+)$/i, "money"], [/^how much (?:did|has) (?:the )?(?:movie |film )?(.+?) (?:collect|earn|make|gross)(?:ed)?$/i, "money"], [/^(.+?) (?:movie |film )?(?:box office|collection|box office collection|total collection)$/i, "money"],
+  [/^(?:what is |what was )?(?:the )?budget of (?:the )?(?:movie |film )?(.+)$/i, "budget"],
+  [/^how long is (?:the )?(?:movie|film) (.+)$/i, "length"], [/^(?:what is the )?(?:runtime|run time|duration|length) of (?:the )?(?:movie |film )?(.+)$/i, "length"],
+  [/^(?:tell me about|what is|info on|details of) (?:the )?(?:movie|film) (.+)$/i, "about"], [/^(.+?) (?:movie|film) (?:details|info|review)$/i, "about"]
+];
+function filmAsk(q) {
+  const s = q.trim().replace(/[?!.]+$/, "").replace(/[“”"]/g, "");
+  for (const [re, what] of FILM_ASKS) {
+    const m = s.match(re);
+    if (m) { const name = m[1].trim().replace(/\s+(?:movie|film)$/i, ""); if (name && name.split(/\s+/).length <= 8 && !/^(it|this|that|he|she|they)$/i.test(name)) return { name, what }; }
+  }
+  return null;
+}
+async function wdEntities(ids, props = "claims|labels|descriptions") {
+  if (!ids.length) return {};
+  const e = await getJson(WD + `action=wbgetentities&props=${props}&languages=en|mul&ids=` + ids.slice(0, 20).join("|"));
+  return e.entities || {};
+}
+const claimIds = (c, p) => (c[p] || []).filter(x => x.mainsnak && x.mainsnak.datavalue && x.rank !== "deprecated").map(x => x.mainsnak.datavalue.value.id);
+async function findFilm(name) {
+  let year = (name.match(/\b(19\d\d|20\d\d)\b/) || [])[1];
+  const clean = name.replace(/\(?\b(19\d\d|20\d\d)\b\)?/, "").trim();
+  const found = await getJson(WD + "action=wbsearchentities&language=en&type=item&limit=10&search=" + encodeURIComponent(clean));
+  const ids = (found.search || []).map(x => x.id);
+  const ents = await wdEntities(ids, "claims|labels|descriptions");
+  let best = null;
+  for (const id of ids) {
+    const v = ents[id]; if (!v) continue;
+    const c = v.claims || {};
+    if (!claimIds(c, "P31").some(t => FILM_TYPES.has(t))) continue;
+    const rel = c.P577 && c.P577[0].mainsnak.datavalue ? c.P577[0].mainsnak.datavalue.value.time.slice(1, 5) : "";
+    if (year && rel !== year) { if (!best) best = { id, v }; continue; }
+    return { id, v };
+  }
+  return best;
+}
+function inrMoney(amount, unitUrl) {
+  const a = Math.abs(+amount), unit = (unitUrl || "").split("/").pop();
+  if (unit === "Q80524") return a >= 1e7 ? `₹${(a / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 1 })} crore` : `₹${a.toLocaleString("en-IN")}`;
+  if (unit === "Q4917") return a >= 1e6 ? `$${(a / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })} million` : `$${a.toLocaleString("en-US")}`;
+  return a.toLocaleString("en-IN");
+}
+async function filmFact(ask) {
+  const f = await findFilm(ask.name); if (!f) return null;
+  const c = f.v.claims || {}, title = wdName(f.v) || ask.name;
+  const rel = c.P577 ? (c.P577.find(x => x.qualifiers && x.qualifiers.P291 && x.qualifiers.P291.some(y => y.datavalue && y.datavalue.value.id === "Q668")) || c.P577[0]) : null;
+  const relTime = rel && rel.mainsnak.datavalue ? rel.mainsnak.datavalue.value.time : "";
+  const year = relTime ? relTime.slice(1, 5) : "";
+  const t = `${title}${year ? " (" + year + ")" : ""}`;
+  const src = [{ label: title + " · Wikidata", url: "https://www.wikidata.org/wiki/" + f.id }];
+  const people = async (p, n) => { const ids = claimIds(c, p).slice(0, n); const l = await wdLabels(ids); return ids.map(i => l[i] && l[i].name).filter(Boolean); };
+  const list = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
+  const out = (text) => ({ text: text + "\nFrom Wikidata, which film fans and editors keep up to date.", sources: src });
+  if (ask.what === "director") { const d = await people("P57", 3); return d.length ? out(`${t} was directed by ${list(d)}.`) : null; }
+  if (ask.what === "music") { const d = await people("P86", 3); return d.length ? out(`The music for ${t} is by ${list(d)}.`) : null; }
+  if (ask.what === "producer") { const d = await people("P162", 4); return d.length ? out(`${t} was produced by ${list(d)}.`) : null; }
+  if (ask.what === "writer") { const d = await people("P58", 4); return d.length ? out(`${t} was written by ${list(d)}.`) : null; }
+  if (ask.what === "cast") { const d = await people("P161", 8); return d.length ? out(`${t} stars ${list(d)}${claimIds(c, "P161").length > 8 ? ", and others" : ""}.`) : null; }
+  if (ask.what === "release") {
+    if (!relTime) return null;
+    const future = new Date(relTime.slice(1, 11)) > new Date();
+    return out(`${title} ${future ? "is due to release" : "was released"} on ${wdTime(relTime)}${rel.qualifiers && rel.qualifiers.P291 ? " in India" : ""}.`);
+  }
+  if (ask.what === "money" || ask.what === "budget") {
+    const p = ask.what === "money" ? "P2142" : "P2130", v = c[p] && c[p].find(x => x.mainsnak.datavalue);
+    if (!v) return out(`Wikidata doesn't list ${ask.what === "money" ? "a box office collection" : "a budget"} for ${t} yet. Box office figures are also often disputed, so a trade site such as Sacnilk or Box Office Mojo is the best place to check.`);
+    const amt = v.mainsnak.datavalue.value;
+    return out(`${ask.what === "money" ? "Box office" : "Budget"} of ${t}: about ${inrMoney(amt.amount, amt.unit)}. (Reported figures vary between sources.)`);
+  }
+  if (ask.what === "length") { const v = c.P2047 && c.P2047[0].mainsnak.datavalue; if (!v) return null; const mins = Math.round(+v.value.amount); return out(`${t} is about ${mins} minutes long (${Math.floor(mins / 60)} h ${mins % 60} min).`); }
+  // about: a short card
+  const [d, cast, mus] = [await people("P57", 2), await people("P161", 4), await people("P86", 1)];
+  const lang = await people("P364", 2);
+  const desc = f.v.descriptions && f.v.descriptions.en ? f.v.descriptions.en.value : "";
+  return out(`${t}${desc ? ": " + desc.charAt(0).toUpperCase() + desc.slice(1) : ""}.` + (d.length ? `\n• Director: ${list(d)}` : "") + (cast.length ? `\n• Starring: ${list(cast)}` : "") + (mus.length ? `\n• Music: ${mus[0]}` : "") + (lang.length ? `\n• Language: ${list(lang)}` : "") + (relTime ? `\n• Released: ${wdTime(relTime)}` : ""));
+}
+// Tournament winners: "who won IPL 2026", "who won the last world cup"
+const EVENTS = [
+  [/\b(ipl|indian premier league)\b/i, y => [`${y} Indian Premier League`], "IPL"],
+  [/\bt20 world cup\b|\bworld t20\b/i, y => [`${y} ICC Men's T20 World Cup`, `${y} ICC World Twenty20`], "T20 World Cup"],
+  [/\b(fifa|football|soccer) world cup\b|\bworld cup (of )?(football|soccer)\b/i, y => [`${y} FIFA World Cup`], "FIFA World Cup"],
+  [/\bwomen'?s (cricket )?world cup\b/i, y => [`${y} ICC Women's Cricket World Cup`, `${y} Women's Cricket World Cup`], "Women's Cricket World Cup"],
+  [/\b(cricket|odi) world cup\b/i, y => [`${y} Cricket World Cup`, `${y} ICC Men's Cricket World Cup`], "Cricket World Cup"],
+  [/\bchampions trophy\b/i, y => [`${y} ICC Champions Trophy`], "Champions Trophy"],
+  [/\bchampions league\b/i, y => [`${y - 1}–${String(y).slice(2)} UEFA Champions League`], "UEFA Champions League"],
+  [/\bpremier league\b/i, y => [`${y - 1}–${String(y).slice(2)} Premier League`], "Premier League"],
+  [/\b(isl|indian super league)\b/i, y => [`${y - 1}–${String(y).slice(2)} Indian Super League season`], "Indian Super League"],
+  [/\b(pkl|pro kabaddi)\b/i, y => [`${y} Pro Kabaddi League season`], "Pro Kabaddi League"],
+  [/\basia cup\b/i, y => [`${y} Asia Cup`], "Asia Cup"],
+  [/\bwimbledon\b/i, y => [`${y} Wimbledon Championships – Men's singles`, `${y} Wimbledon Championships – Women's singles`], "Wimbledon"],
+  [/\b(us open)\b/i, y => [`${y} US Open – Men's singles`, `${y} US Open – Women's singles`], "US Open"],
+  [/\b(french open|roland garros)\b/i, y => [`${y} French Open – Men's singles`, `${y} French Open – Women's singles`], "French Open"],
+  [/\baustralian open\b/i, y => [`${y} Australian Open – Men's singles`, `${y} Australian Open – Women's singles`], "Australian Open"],
+  [/\bworld cup\b/i, y => [`${y} Cricket World Cup`, `${y} ICC Men's T20 World Cup`, `${y} FIFA World Cup`], "World Cup"],
+  [/\b(f1|formula one|formula 1)\b/i, y => [`${y} Formula One World Championship`], "Formula One"],
+  [/\bsuper bowl\b/i, y => [`Super Bowl ${["LX", "LXI", "LXII", "LXIII"][y - 2026] || ""}`], "Super Bowl"],
+  [/\bballon d'?or\b/i, y => [`${y} Ballon d'Or`], "Ballon d'Or"]
+];
+function winnerAsk(q) {
+  const s = q.trim().replace(/[?!.]+$/, "");
+  if (!/^(?:who|which (?:team|country|player|club))\s+(?:won|is the winner of|are the winners of|was the winner of|lifted|is the champion of|are the champions of)\b|\bwinners? of\b|\bchampions? of\b|\bwho won\b/i.test(s)) return null;
+  const ev = EVENTS.find(([re]) => re.test(s)); if (!ev) return null;
+  const y = +((s.match(/\b(19[5-9]\d|20[0-4]\d)\b/) || [])[1] || 0);
+  return { ev, year: y || null, latest: !y };
+}
+async function winnerFact(ask) {
+  const [, labels, name] = ask.ev;
+  const now = new Date().getFullYear();
+  const years = ask.year ? [ask.year] : [now, now - 1, now - 2];
+  for (const y of years) {
+    const out = [];
+    for (const label of labels(y)) {
+      const found = await getJson(WD + "action=wbsearchentities&language=en&type=item&limit=3&search=" + encodeURIComponent(label));
+      const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const it = (found.search || []).find(x => norm(x.label) === norm(label) || norm(x.match && x.match.text) === norm(label)); if (!it) continue;
+      const ents = await wdEntities([it.id], "claims");
+      const c = ents[it.id] && ents[it.id].claims || {};
+      const win = claimIds(c, "P1346"); if (!win.length) continue;
+      const l = await wdLabels(win.slice(0, 3));
+      const who = win.slice(0, 2).map(i => l[i] && l[i].name).filter(Boolean);
+      if (who.length) out.push({ label: it.label, who, id: it.id });
+    }
+    if (out.length) {
+      const text = out.length === 1 ? `${out[0].who.join(" and ")} won the ${out[0].label}.` : out.map(o => `• ${o.label}: ${o.who.join(" and ")}`).join("\n");
+      return { text: (out.length > 1 ? `Winners for ${y}:\n` : "") + text + (ask.latest ? `\n(That's the most recent ${name} I could find with a winner. Ask with a year for a different one.)` : "") + "\nFrom Wikidata.", sources: out.map(o => ({ label: o.label + " · Wikidata", url: "https://www.wikidata.org/wiki/" + o.id })) };
+    }
+  }
+  return null;
+}
+// "which team does Virat Kohli play for"
+function teamAsk(q) {
+  const s = q.trim().replace(/[?!.]+$/, "");
+  const m = s.match(/^(?:which|what) (?:ipl |football |cricket )?(?:team|club|teams|clubs) (?:does|do|is) (.+?) (?:play|playing) (?:for|in)$/i) || s.match(/^(?:which|what) (?:ipl |football |cricket )?(?:team|club) is (.+?) in$/i) || s.match(/^(.+?)(?:'s)? (?:current )?(?:ipl )?(?:team|club)$/i);
+  return m && m[1].split(/\s+/).length <= 4 && !/\b(my|your|our|the best|which)\b/i.test(m[1]) ? { name: m[1], ipl: /\bipl\b/i.test(s) } : null;
+}
+async function teamFact(ask) {
+  const found = await getJson(WD + "action=wbsearchentities&language=en&type=item&limit=5&search=" + encodeURIComponent(ask.name));
+  const ids = (found.search || []).map(x => x.id);
+  const ents = await wdEntities(ids, "claims|labels");
+  for (const id of ids) {
+    const v = ents[id]; if (!v) continue; const c = v.claims || {};
+    if (!claimIds(c, "P31").includes("Q5")) continue;
+    const cur = (c.P54 || []).filter(x => x.mainsnak.datavalue && x.rank !== "deprecated" && !(x.qualifiers && x.qualifiers.P582));
+    if (!cur.length) return { text: `Wikidata doesn't list a current team for ${wdName(v)}. They may have retired, or the record may not be up to date.`, sources: [{ label: wdName(v) + " · Wikidata", url: "https://www.wikidata.org/wiki/" + id }] };
+    const tids = cur.map(x => x.mainsnak.datavalue.value.id);
+    const l = await wdLabels(tids);
+    const names = tids.map(i => l[i] && l[i].name).filter(Boolean);
+    return { text: `${wdName(v)} currently plays for ${names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0]}.\nFrom Wikidata; team moves after an auction or transfer can take a few days to show.`, sources: [{ label: wdName(v) + " · Wikidata", url: "https://www.wikidata.org/wiki/" + id }] };
+  }
+  return null;
+}
+// One router for every live lookup, tried in order; if none finds anything, Compass answers on its own
+function liveKind(q) {
+  const k = { film: filmAsk(q), winner: winnerAsk(q), office: officeAsk(q), person: personAsk(q), team: teamAsk(q) };
+  return Object.values(k).some(Boolean) ? k : null;
+}
+async function liveLookup(k) {
+  const tries = [[k.winner, winnerFact, "🌐 Online · Sports"], [k.film, filmFact, "🌐 Online · Cinema"], [k.office, officeHolder, "🌐 Online · Wikidata"], [k.person, personFact, "🌐 Online · Wikidata"], [k.team, teamFact, "🌐 Online · Sports"]];
+  for (const [ask, fn, kind] of tries) {
+    if (!ask) continue;
+    try { const r = await fn(ask); if (r) return Object.assign({ kind }, r); } catch (e) {}
+  }
+  return null;
 }
 
 </script>
