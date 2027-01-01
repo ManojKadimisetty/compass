@@ -291,9 +291,9 @@
 
   /* vault */
   dialog.vault { width: min(560px, 94vw); max-height: 92vh; overflow-y: auto; position: relative; }
-  dialog.tools { width: min(720px, 95vw); max-height: 92vh; overflow-y: auto; }
-  dialog.tools h4 { margin: 18px 0 8px; font-size: .95em; }
-  dialog.tools input:not([type=color]):not([type=file]), dialog.tools textarea, dialog.tools select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font: inherit; margin: 4px 0 8px; }
+  dialog.toolsdlg { width: min(720px, 95vw); max-height: 92vh; overflow-y: auto; }
+  dialog.toolsdlg h4 { margin: 18px 0 8px; font-size: .95em; }
+  dialog.toolsdlg input:not([type=color]):not([type=file]), dialog.toolsdlg textarea, dialog.toolsdlg select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font: inherit; margin: 4px 0 8px; }
   .tl { display: grid; gap: 8px; } .ti { display: flex; justify-content: space-between; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
   .tm { color: var(--muted); font-size: .84em; } .mini { border: 1px solid var(--line); background: none; color: var(--text); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: .86em; cursor: pointer; white-space: nowrap; }
   .mini.primary { background: var(--text); color: var(--bg); border-color: transparent; }
@@ -4420,7 +4420,7 @@ function pluginAnswer(q) {
     if (p.off) continue;
     for (const [pat, ans] of p.facts || []) {
       let hit = false;
-      if (/^\^|\\b|\(|\|/.test(pat)) { try { hit = new RegExp(pat, "i").test(s); } catch (e) {} }
+      if (/[.?*+()[\]|^$\\]/.test(pat)) { try { hit = new RegExp(pat, "i").test(s); } catch (e) { hit = s.includes(pat.toLowerCase()); } }
       else hit = s.includes(pat.toLowerCase());
       if (hit) return { text: ans, kind: "🧩 " + p.name };
     }
@@ -4523,7 +4523,7 @@ function siteAsk(q) {
 function openTools(tab = "agents", preset) {
   let d = $("toolsDlg");
   if (!d) {
-    d = document.createElement("dialog"); d.id = "toolsDlg"; d.className = "tools";
+    d = document.createElement("dialog"); d.id = "toolsDlg"; d.className = "toolsdlg";
     d.innerHTML = `<h3>🧰 Tools</h3><p class="sub">Agents, plugins and the website builder. Everything stays on this device.</p>
       <div class="seg" id="toolTabs"><button data-t="agents">🤖 Agents</button><button data-t="plugins">🧩 Plugins</button><button data-t="site">🌐 Website builder</button></div>
       <div id="toolBody"></div><form method="dialog"><button class="done">Close</button></form>`;
