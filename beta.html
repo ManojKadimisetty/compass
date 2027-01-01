@@ -2318,7 +2318,7 @@ function ask(q) {
     currencyRate(cur).then(r => r ? replyLocal(r.text, "🌐 Online · Exchange rate", r.sources) : noRate()).catch(noRate);
     return;
   }
-  const LOCAL_FIRST = /\b(time|date|day|year|month|timezone|time ?zone|distance|how far|km|kms|miles|where am i|my location|mean|meaning|stand for|credit score|cibil)\b/i.test(q) && !/\b(news|headlines?|score|who won|match|election|price|rate|weather)\b/i.test(q);
+  const LOCAL_FIRST = /\b(time|date|day|year|month|timezone|time ?zone|distance|how far|km|kms|miles|where am i|my location|mean|meaning|stand for|credit score|cibil)\b/i.test(q) && !/\b(news|headlines?|(?<!credit )score|who won|match|election|price|rate|weather)\b/i.test(q);
   if (prefs.online && ONLINE_RE.test(q) && !LOCAL_FIRST) {
     setBubble("Looking this up online…", true);
     onlineAnswer(q).then(r => r ? replyLocal(r.text, "🌐 Online", r.sources) : toModel()).catch(toModel);
@@ -3589,9 +3589,13 @@ const PROP = { "prime minister": "P6", "chief minister": "P6", premier: "P6", ma
   chairman: "P488", chairperson: "P488", chair: "P488", founder: "P112", owner: "P127", captain: "P634", "head coach": "P286", coach: "P286", manager: "P286", director: "P1037" };
 const PLACE_ALIAS = { usa: "United States", us: "United States", "united states of america": "United States", america: "United States", uk: "United Kingdom", britain: "United Kingdom", ap: "Andhra Pradesh", ts: "Telangana", tn: "Tamil Nadu", up: "Uttar Pradesh", mp: "Madhya Pradesh", rbi: "Reserve Bank of India", sbi: "State Bank of India", uae: "United Arab Emirates", bcci: "Board of Control for Cricket in India", isro: "Indian Space Research Organisation", drdo: "Defence Research and Development Organisation", tcs: "Tata Consultancy Services", un: "United Nations", ghmc: "Greater Hyderabad Municipal Corporation" };
 function officeAsk(q) {
-  const s = q.trim().replace(/[?!.]+$/, "");
+  const s = q.trim().replace(/[?!.]+$/, "")
+    .replace(/\b(minster|ministr|minsiter|mnister|minester)\b/gi, "minister").replace(/\b(presedent|presidant|presdent|preident)\b/gi, "president")
+    .replace(/\bcheif\b/gi, "chief").replace(/\b(governer|governer)\b/gi, "governor").replace(/\bprim\b/gi, "prime");
   let m = s.match(OFFICE_RE), role, place;
-  if (m) { role = m[1]; place = m[2]; }
+  const f = s.match(/^who (?:founded|started|created|established|set up|is the founder of|are the founders of|owns|is the owner of) (?:the\s+)?(.+)$/i);
+  if (f && !/\b(is|are|was|universe|world|earth|life|religion|god|country|language)\b/i.test(f[1])) { role = /own/i.test(s) ? "owner" : "founder"; place = f[1]; }
+  else if (m) { role = m[1]; place = m[2]; }
   else {
     const s2 = s.replace(/^(?:who(?:'s| is| are)|tell me|name)\s+/i, "").replace(/^(?:the\s+)?(?:current\s+|present\s+)?/i, "");
     if (s2 !== s || /\b(name|now|today|currently)$/i.test(s)) { m = s2.match(OFFICE_RE2); if (m) { role = m[2] || m[4]; place = m[1] || m[3]; } }
@@ -3649,7 +3653,7 @@ async function officeHolder(ask) {
   // 2) otherwise the country, state, company or team names its head ("India" -> head of government)
   if (!holders.length && PROP[role]) {
     const p = await getJson(WD + "action=wbsearchentities&language=en&type=item&limit=3&search=" + encodeURIComponent(place));
-    for (const it of (p.search || []).slice(0, 2)) {
+    for (const it of (p.search || []).slice(0, 5)) {   // "Apple" the fruit comes first; Apple Inc. a little later
       const c = await getJson(WD + "action=wbgetclaims&property=" + PROP[role] + "&entity=" + it.id);
       holders = await stillInOffice(currentHolders(c.claims && c.claims[PROP[role]]), officeId);
       if (holders.length) { officeId = officeId || it.id; officeLabel = `${role} of ${it.label}`; break; }
