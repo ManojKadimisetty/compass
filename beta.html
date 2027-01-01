@@ -2348,7 +2348,7 @@ function ask(q) {
   if (live && (prefs.online || live.office)) {
     if (!prefs.online) return replyLocal("Who holds a post changes over time, so I need to check online for that. Tap Offline at the top to switch to Online, then ask again. Only your search words are sent; your chats and memory stay on this device.", "📴 Offline");
     const office = live.office && !live.film && !live.winner ? live.office : null;
-    const fallback = () => live.winner && !office ? replyLocal(`I couldn't find the winner of that ${live.winner.ev[2]}${live.winner.year ? " " + live.winner.year : ""} yet. If it finished only recently, the records may not be updated; a sports news site will have it.`, "🌐 Online") : office ? replyLocal(`I couldn't find who is the ${office.role} of ${office.place} right now. Wikidata doesn't list a current holder for that, and I'd rather not guess, because I'm a small model and my own guess could be out of date. Try the full name of the organisation, for example "CEO of Tata Motors Limited".`, "🌐 Online") : toModel();
+    const fallback = () => live.film && !office && !live.winner ? replyLocal(`I couldn't find a film called "${live.film.name}" on Wikidata. If it's a new or upcoming film, its details may not be listed yet. Check the spelling, or add the year, like "${live.film.name} 2024".`, "🌐 Online") : live.winner && !office ? replyLocal(`I couldn't find the winner of that ${live.winner.ev[2]}${live.winner.year ? " " + live.winner.year : ""} yet. If it finished only recently, the records may not be updated; a sports news site will have it.`, "🌐 Online") : office ? replyLocal(`I couldn't find who is the ${office.role} of ${office.place} right now. Wikidata doesn't list a current holder for that, and I'd rather not guess, because I'm a small model and my own guess could be out of date. Try the full name of the organisation, for example "CEO of Tata Motors Limited".`, "🌐 Online") : toModel();
     setBubble("Looking this up…", true);
     liveLookup(live).then(r => r ? replyLocal(r.text, r.kind, r.sources) : fallback()).catch(fallback);
     return;
@@ -3850,8 +3850,10 @@ async function findFilm(name) {
   const ents = await wdEntities(ids, "claims|labels|descriptions|sitelinks");
   const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   let best = null, bs = -1;
+  const seq = (clean.match(/\b(\d{1,2}|ii|iii|part \d)\s*$/i) || [])[1];   // "Kalki 2" must not match "Kalki"
   for (const id of ids) {
     const v = ents[id]; if (!v) continue;
+    if (seq && !new RegExp("\\b" + seq.replace(/^part /i, "") + "\\b|\\bpart " + seq + "\\b", "i").test(wdName(v) || "")) continue;
     const c = v.claims || {};
     const rel = c.P577 && c.P577[0].mainsnak.datavalue ? c.P577[0].mainsnak.datavalue.value.time.slice(1, 5) : "";
     const label = norm(wdName(v));
@@ -3887,7 +3889,8 @@ async function filmFact(ask) {
   if (ask.what === "release") {
     if (!relTime) return null;
     const future = new Date(relTime.slice(1, 11)) > new Date();
-    return out(`${title} ${future ? "is due to release" : "was released"} on ${wdTime(relTime)}${rel.qualifiers && rel.qualifiers.P291 ? " in India" : ""}.`);
+    const when = wdTime(relTime), yearOnly = /^\d{4}$/.test(when);
+    return out(`${title} ${future ? "is due to release" : "was released"} ${yearOnly ? "in" : "on"} ${when}${rel.qualifiers && rel.qualifiers.P291 ? " in India" : ""}.`);
   }
   if (ask.what === "money" || ask.what === "budget") {
     const p = ask.what === "money" ? "P2142" : "P2130", v = c[p] && c[p].find(x => x.mainsnak.datavalue);

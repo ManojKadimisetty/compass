@@ -16,7 +16,21 @@ Compass is a GPT-style language model that I, **Sai Sri Manoj Kadimisetty**, wro
 - Follow-up questions ("Where was he born?"), a WordNet dictionary, hand-checked quick facts (countries, Indian state capitals, abbreviations)
 - **Online mode** (on by default, one click to switch off): today's news and current events from Wikipedia. Only the search words leave the device
 
-**Understand how people really type** *(new in v3.5)*
+**Live answers for things that change** *(new in v3.7, Online mode)*
+- **Who holds a post**: PM, President, chief ministers, governors, mayors, RBI Governor, CEOs and founders, read live from Wikidata and double-checked against each person's own record so out-of-date holders are dropped
+- **People**: age, birthday, birthplace ("how old is Virat Kohli")
+- **Cinema**: director, cast, music director, producer, writer, release date, length and box office of any film ("who directed RRR", "cast of Pushpa 2", "music director of Devara"), with Indian films preferred when names clash
+- **Sports**: the winner of any IPL, World Cup, Wimbledon, Champions League and more by year or "the last one", and which team a player is in now
+- **Currency** at today's rate (only the two currency codes are sent)
+- Follow-ups are understood: "how old is he", "what about Germany", "and Kerala", and "I asked the name" goes back to your last question
+
+**Sports and cinema on the device** *(v3.7, works offline)*
+- Every IPL, Cricket World Cup, T20 World Cup, FIFA World Cup, Champions Trophy and WTC winner, with "how many times has CSK won" and full winner lists
+- Cricket and football basics (LBW, overs, offside, team sizes), Olympic facts, records
+- Indian cinema: first films and talkies, the film industries, India's Oscars, biggest studios and highest grossers
+- A thesaurus for synonyms and opposites
+
+**Understand how people really type** *(v3.5)*
 - Fixes typos ("wat is photosynthsis" → "What is photosynthesis") and shows a "Read as" line so you can see what it understood
 - Understands chat shorthand (pls, abt, hw, tmrw, bcz) and explains 110+ slang words (FOMO, rizz, ngl, GOAT, jugaad, prepone)
 - Names, abbreviations and brand words are left as typed: it would rather not fix than fix wrongly
@@ -81,11 +95,17 @@ The `desktop/` folder builds Compass as a Windows app with [Tauri](https://tauri
 | Typo fixing: common misspellings corrected | 94 / 114 |
 | Typo fixing: real questions changed by mistake | **0 / 6,912** |
 | Time, places, slang and typo questions (v3.5) | 57 / 59 |
+| Everyday questions, written to find weak spots (v3.7) | 116 / 152 before fixes, 152 / 152 after |
+| Fresh everyday questions it was never tuned on (v3.7) | **42 / 50** |
+| Sports and cinema questions (v3.7) | 37 / 40 on the first run; misses fixed |
+
+Test sets are in [tests/](tests/).
 
 ## Version history
 
 | Version | Highlights |
 |---|---|
+| 3.7 | Live answers (posts, people, films, sports winners, currency), follow-ups, sports and cinema knowledge, thesaurus, safety refusals |
 | 3.6 | The Vault: locked, encrypted chats with picture password, safe dial, pattern, password or fingerprint |
 | 3.5 | Typo fixing, chat shorthand, slang meanings, world clock, city distances |
 | 3.4 | New interface: Lights out theme, four backgrounds, accent colours, rearrangeable panels, context panel, editable shortcuts |
