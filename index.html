@@ -2730,6 +2730,8 @@ function ask(q) {
   const toModel = () => { pageAskQ = q; worker.postMessage({ type: "ask", q, hist: historyFor(current) }); };
   const an = prefs.online && typeof announcedAsk === "function" ? announcedAsk(q) : null;
   if (an) return replyLocal(an.text, an.kind, an.sources);
+  if (/^\s*(open |start |launch )?(the )?code studio\s*$|^\s*(how (can|do) i |can (i|you) |where (can|do) i )?(run|execute|test) (my |some |a )?(python|javascript|js|html|code)( code| program| script)?( here| in compass)?\s*\??$/i.test(q))
+    return replyLocal("Open Code Studio from the </> button on the left, or go to manojkadimisetty.github.io/compass/studio/. It runs Python (standard library), JavaScript and HTML right in your browser: nothing is sent anywhere. Type lines for input() in the Input box, press Ctrl+Enter to run, and Stop ends a program that won't finish.", "🧑‍💻 Code Studio");
   const ph = typeof phraseAnswer === "function" ? phraseAnswer(q) : null;
   if (ph) return replyLocal(ph, "🗣 Phrases");
   // Weather: Online only; the city's position is worked out on this device
@@ -5117,6 +5119,12 @@ function renderTools(tab, preset) {
   const b = document.createElement("button"); b.className = "rb"; b.id = "toolsBtn"; b.setAttribute("aria-label", "Tools: agents, plugins, website builder"); b.title = "Tools: agents, plugins, website builder";
   b.innerHTML = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>';
   vault.after(b); b.onclick = () => openTools("agents");
+})();
+(function addStudioButton() {
+  const tools = $("toolsBtn"); if (!tools || $("studioBtn")) return;
+  const a = document.createElement("a"); a.className = "rb"; a.id = "studioBtn"; a.href = "studio/"; a.setAttribute("aria-label", "Code Studio: write and run Python, JavaScript and HTML"); a.title = "Code Studio: write and run Python, JavaScript and HTML";
+  a.innerHTML = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>';
+  tools.after(a);
 })();
 
 </script>
