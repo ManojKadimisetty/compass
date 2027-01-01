@@ -4434,7 +4434,12 @@ async function filmFact(ask) {
   if (ask.what === "writer") { const d = await people("P58", 4); return d.length ? out(`${t} was written by ${list(d)}.`) : missing("writer", ["writer", "screenplay", "story"], v => `${t} was written by ${list(v)}.`); }
   if (ask.what === "cast") { const d = await people("P161", 8); return d.length ? out(`${t} stars ${list(d)}${claimIds(c, "P161").length > 8 ? ", and others" : ""}.`) : missing("cast", ["starring"], v => `${t} stars ${list(v)}.`); }
   if (ask.what === "release") {
-    if (!relTime) return null;
+    if (!relTime) {   // no date on Wikidata yet: Wikipedia's fact box may have the announced one
+      const p = await wpTitle(); const ib = p ? await wikiInfobox(p).catch(() => null) : null;
+      const rel = ib && (ib.box.released || ib.box.release_date || ""), m = String(rel).match(/(\d{4})\|(\d{1,2})\|(\d{1,2})/);
+      if (m) { const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])), fut = d > new Date(); return { text: `${title} ${fut ? "is due to release" : "was released"} on ${d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}.\nFrom Wikipedia${fut ? "; announced dates can still move" : ""}.`, sources: [{ label: ib.title + " · Wikipedia", url: ib.url }] }; }
+      return null;
+    }
     const future = new Date(relTime.slice(1, 11)) > new Date();
     const when = wdTime(relTime), yearOnly = /^\d{4}$/.test(when);
     return out(`${title} ${future ? "is due to release" : "was released"} ${yearOnly ? "in" : "on"} ${when}${rel.qualifiers && rel.qualifiers.P291 ? " in India" : ""}.`);
@@ -4743,8 +4748,18 @@ async function filmsOf(ask) {
   const rows = [...seen.values()].filter(r => !/^Q\d+$/.test(r.title)).map(r => ({ ...r, key: r.date || (r.yr ? r.yr + "-06-30" : "9999") })).sort((x, y) => y.key.localeCompare(x.key));
   if (!rows.length) return { text: `Wikidata doesn't list films for ${nm}.`, sources: [{ label: nm + " · Wikidata", url: "https://www.wikidata.org/wiki/" + e.id }] };
   const today = new Date().toISOString().slice(0, 10);
+  // films Wikidata has no date for: Wikipedia's fact box often has the announced one ("Spirit", 29 October 2027)
+  for (const r of rows.filter(r => !r.date).slice(0, 4)) {
+    try {
+      const e2 = await getJson(WD + "action=wbgetentities&props=sitelinks&sitefilter=enwiki&ids=" + r.id); const sl = e2.entities[r.id].sitelinks;
+      const ib = sl && sl.enwiki ? await wikiInfobox(sl.enwiki.title) : null; const rel = ib && (ib.box.released || ib.box.release_date || "");
+      const m = String(rel).match(/(\d{4})\|(\d{1,2})\|(\d{1,2})/) || (() => { const d = new Date(cleanWiki(rel).replace(/\(.*?\)/g, "")); return isNaN(d) ? null : [0, d.getFullYear(), d.getMonth() + 1, d.getDate()]; })();
+      if (m) { r.date = `${m[1]}-${String(m[2]).padStart(2, "0")}-${String(m[3]).padStart(2, "0")}`; r.key = r.date; r.wp = true; }
+    } catch (e) {}
+  }
+  rows.sort((x, y) => y.key.localeCompare(x.key));
   const upcoming = rows.filter(r => r.key > today).reverse(), released = rows.filter(r => r.key <= today);
-  const fmt = r => `${r.title} (${r.date ? wdTime("+" + r.date + "T00:00:00Z") : r.yr || "date not announced"})`;
+  const fmt = r => `${r.title} (${r.date ? wdTime("+" + r.date + "T00:00:00Z") + (r.wp ? ", announced date from Wikipedia" : "") : r.yr || "date not announced"})`;
   let text = "";
   if (upcoming.length) text += `Upcoming: ${upcoming.slice(0, 3).map(fmt).join("; ")}.\n`;
   if (released.length) text += `Latest released: ${released.slice(0, ask.when ? 2 : 6).map(fmt).join("; ")}.`;
