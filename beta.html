@@ -2704,6 +2704,14 @@ function ask(q) {
     if (pa) return replyLocal(pa.text, pa.kind);
   }
   const toModel = () => { pageAskQ = q; worker.postMessage({ type: "ask", q, hist: historyFor(current) }); };
+  // Weather: Online only; the city's position is worked out on this device
+  const wx = typeof weatherAsk === "function" ? weatherAsk(q) : null;
+  if (wx) {
+    if (!prefs.online) return replyLocal("Weather changes by the hour, so I need to check online. Tap Offline at the top to switch to Online and ask again. Only the city's position is sent.", "📴 Offline");
+    setBubble("Checking the forecast…", true);
+    weatherAnswer(wx).then(r => replyLocal(r.text, r.kind, r.sources)).catch(() => replyLocal("I couldn't reach the weather service just now. Please try again in a minute, or check IMD (mausam.imd.gov.in).", "🌐 Online"));
+    return;
+  }
   // What Compass can't look up yet (live scores, weather, prices, "which is best"): say so plainly
   const cant = typeof cantDo === "function" ? cantDo(q) : null;
   if (cant) return replyLocal(cant, "🧭 Compass");
@@ -4692,26 +4700,72 @@ function filmsOfAsk(q) {
 async function filmsOf(ask) {
   const e = await findEntity(ask.name, true); if (!e) return null;
   const nm = wdName(e.v) || ask.name;
-  const sparql = `SELECT ?film ?filmLabel ?date WHERE { VALUES ?type { wd:Q11424 wd:Q24869 wd:Q202866 wd:Q229390 wd:Q506240 } ?film wdt:P31 ?type; wdt:P577 ?date. { ?film wdt:P161 wd:${e.id} } UNION { ?film wdt:P57 wd:${e.id} } SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". } } ORDER BY DESC(?date) LIMIT 30`;
+  const sparql = `SELECT ?film ?filmLabel ?filmDescription ?date WHERE { VALUES ?type { wd:Q11424 wd:Q24869 wd:Q202866 wd:Q229390 wd:Q506240 } ?film wdt:P31 ?type. { ?film wdt:P161 wd:${e.id} } UNION { ?film wdt:P57 wd:${e.id} } OPTIONAL { ?film wdt:P577 ?date } SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". } } LIMIT 300`;
   const j = await getJson("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(sparql));
-  const seen = new Set(), rows = [];
-  for (const b of (j.results && j.results.bindings || [])) { const id = b.film.value.split("/").pop(); if (seen.has(id)) continue; seen.add(id); rows.push({ id, title: b.filmLabel.value, date: b.date.value.slice(0, 10) }); }
+  const seen = new Map();
+  for (const b of (j.results && j.results.bindings || [])) {
+    const id = b.film.value.split("/").pop(), date = b.date ? b.date.value.slice(0, 10) : "";
+    const yr = (String(b.filmDescription && b.filmDescription.value || "").match(/\b(19[3-9]\d|20[0-4]\d)\b/) || [])[1] || "";
+    const old = seen.get(id);
+    if (!old || (date && (!old.date || date < old.date))) seen.set(id, { id, title: b.filmLabel.value, date, yr });   // earliest release date (the first country it came out in)
+  }
+  const rows = [...seen.values()].filter(r => !/^Q\d+$/.test(r.title)).map(r => ({ ...r, key: r.date || (r.yr ? r.yr + "-06-30" : "9999") })).sort((x, y) => y.key.localeCompare(x.key));
   if (!rows.length) return { text: `Wikidata doesn't list films for ${nm}.`, sources: [{ label: nm + " · Wikidata", url: "https://www.wikidata.org/wiki/" + e.id }] };
   const today = new Date().toISOString().slice(0, 10);
-  const upcoming = rows.filter(r => r.date > today).reverse(), released = rows.filter(r => r.date <= today);
-  const fmt = r => `${r.title} (${wdTime("+" + r.date + "T00:00:00Z")})`;
+  const upcoming = rows.filter(r => r.key > today).reverse(), released = rows.filter(r => r.key <= today);
+  const fmt = r => `${r.title} (${r.date ? wdTime("+" + r.date + "T00:00:00Z") : r.yr || "date not announced"})`;
   let text = "";
   if (upcoming.length) text += `Upcoming: ${upcoming.slice(0, 3).map(fmt).join("; ")}.\n`;
   if (released.length) text += `Latest released: ${released.slice(0, ask.when ? 2 : 6).map(fmt).join("; ")}.`;
   return { text: `${nm}'s films, newest first:\n${text.trim()}\nFrom Wikidata; announced films can be delayed or renamed.`, sources: [{ label: nm + " · Wikidata", url: "https://www.wikidata.org/wiki/" + e.id }] };
 }
 // Things Compass can't look up yet: say so plainly instead of reading out an unrelated article
+/* ---------- Weather (Online, Open-Meteo): only the city's latitude and longitude are sent, worked out on this device ---------- */
+const WX_ALIAS = { hyd: "hyderabad", vizag: "visakhapatnam", vsp: "visakhapatnam", blr: "bengaluru", bangalore: "bengaluru", bombay: "mumbai", madras: "chennai", calcutta: "kolkata", gurugram: "gurgaon", bezawada: "vijayawada", trivandrum: "thiruvananthapuram", kochi: "cochin", ernakulam: "cochin", poona: "pune", mysuru: "mysore", "new york": "new york city", ny: "new york city", nyc: "new york city", la: "los angeles", vskp: "visakhapatnam", secunderabad: "hyderabad", kondapur: "hyderabad", "hitech city": "hyderabad", gachibowli: "hyderabad" };
+let WX_CITIES = null;
+async function wxCities() {
+  if (WX_CITIES) return WX_CITIES;
+  const r = await fetch(new URL("knowledge/cities.json.gz", location.href).href); let b = new Uint8Array(await r.arrayBuffer());
+  if (b[0] === 0x1f && b[1] === 0x8b) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  WX_CITIES = JSON.parse(new TextDecoder().decode(b)); return WX_CITIES;
+}
+function weatherAsk(q) {
+  const s = q.toLowerCase().replace(/[?!.]+$/, "").trim();
+  if (!/\b(weather|forecast|temperature|temp|rain|raining|rainy|rains|humid|humidity|sunny|cloudy|hot today|cold today|umbrella|how hot|how cold)\b/.test(s)) return null;
+  if (/^(what|define|meaning of|explain)\b.{0,12}\b(is|are|of)?\s*(the\s+)?(weather|forecast|climate|rain|humidity|temperature)\s*$/.test(s) || /\b(why|how does|how do|what causes|cause of|types of|difference)\b/.test(s)) return null;   // the idea, not today's weather
+  const day = /\bday after tomorrow\b/.test(s) ? 2 : /\b(tomorrow|tmrw|tmr|tomorow)\b/.test(s) ? 1 : 0;
+  let place = (s.match(/\b(?:in|at|of|for|near)\s+([a-z .'-]+?)(?:\s+(?:today|tomorrow|tmrw|now|right now|this week|day after tomorrow|tonight))?$/) || [])[1];
+  if (!place) { const t = s.replace(/\b(what(?:'s| is)?|how(?:'s| is)?|is it|will it|going to|gonna|the|weather|forecast|temperature|temp|rain|raining|today|tomorrow|tmrw|now|right now|like|be|there|any|chance of|tell me|current|this week|tonight|day after)\b/g, " ").replace(/\s+/g, " ").trim(); if (t && t.split(" ").length <= 3) place = t; }
+  place = place ? place.replace(/\b(city|today|tomorrow|now)\b/g, "").trim() : "";
+  const strong = /\b(weather|forecast|will it rain|going to rain|gonna rain|is it raining|umbrella)\b/.test(s), viaPrep = /\b(?:in|at|for|near)\s+[a-z]/.test(s);
+  if (!strong && !viaPrep) return null;   // "body temperature", "rain rain go away"
+  if (/\b(sun|moon|mars|venus|earth|space|body|human|water|blood|oven|fridge|room|core|star|planet)s?\b/.test(place)) return null;
+  return { place, day, rain: /\b(rain|raining|rainy|umbrella)\b/.test(s) };
+}
+const WX_CODE = c => c === 0 ? "clear sky" : c === 1 ? "mainly clear" : c === 2 ? "partly cloudy" : c === 3 ? "overcast" : c <= 48 ? "foggy" : c <= 57 ? "drizzle" : c <= 63 ? "rain" : c <= 67 ? "heavy rain" : c <= 77 ? "snow" : c <= 81 ? "rain showers" : c === 82 ? "heavy rain showers" : c <= 86 ? "snow showers" : "thunderstorms";
+async function weatherAnswer(ask) {
+  if (!ask.place) return { text: "Which city? For example: \"weather in Hyderabad today\" or \"will it rain tomorrow in Vizag\".", kind: "🌦 Weather" };
+  const C = await wxCities(), want = (WX_ALIAS[ask.place] || ask.place).toLowerCase();
+  const norm = x => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const hits = C.cities.filter(c => norm(c[0]) === norm(want)).sort((a, b) => (b[2] === "IN") - (a[2] === "IN") || b[5] - a[5]);
+  const city = hits[0];
+  if (!city) return { text: `I don't have "${ask.place}" in the list of cities on this device (it has about 3,800 larger cities), so I can't look up its weather. Try the nearest big city.`, kind: "🌦 Weather" };
+  const [name, , cc, lat, lon] = city;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=3`;
+  const w = await getJson(url);
+  const where = `${name}, ${C.countries[cc] || cc}`, d = w.daily, i = ask.day;
+  const dayName = i === 0 ? "Today" : i === 1 ? "Tomorrow" : "The day after tomorrow";
+  const rainP = d.precipitation_probability_max[i], mm = d.precipitation_sum[i];
+  let text = "";
+  if (i === 0 && w.current) text += `Right now in ${where}: ${Math.round(w.current.temperature_2m)}°C (feels like ${Math.round(w.current.apparent_temperature)}°C), ${WX_CODE(w.current.weather_code)}, humidity ${w.current.relative_humidity_2m}%, wind ${Math.round(w.current.wind_speed_10m)} km/h.\n`;
+  text += `${dayName}${i === 0 ? "" : " in " + where}: ${WX_CODE(d.weather_code[i])}, ${Math.round(d.temperature_2m_min[i])}–${Math.round(d.temperature_2m_max[i])}°C, ${rainP == null ? "" : rainP + "% chance of rain"}${mm ? ` (about ${mm} mm)` : ""}.`;
+  if (ask.rain) text += rainP >= 60 ? " Rain is likely: take an umbrella." : rainP >= 30 ? " Some chance of rain: an umbrella is a good idea." : " Rain is unlikely.";
+  return { text: text + "\nForecast from Open-Meteo (only the city's position was sent). Forecasts can change; IMD (mausam.imd.gov.in) has official warnings.", kind: "🌐 Online · Weather", sources: [{ label: "Open-Meteo forecast", url: "https://open-meteo.com/" }] };
+}
 function cantDo(q) {
   const s = q.toLowerCase();
   if (/\b(score|scorecard)\b/.test(s) && !/\b(cibil|credit|test score|exam|marks)\b/.test(s) && /\b(vs|v|versus|match|live|today|now|ipl|odi|t20|test)\b/.test(s))
     return "I can't get live match scores yet. The Cricbuzz or ESPNcricinfo app, or a quick web search, will have the ball-by-ball score. I can tell you past results, like who won a tournament in a given year.";
-  if (/\b(weather|forecast|temperature|will it rain|is it raining|humidity)\b/.test(s))
-    return "I can't check the weather yet. Your phone's weather app or IMD (mausam.imd.gov.in) has the current forecast.";
   if (/\b(gold|silver|petrol|diesel|cng|lpg|bitcoin|crypto|share|stock|nifty|sensex)\b.*\b(price|rate|cost|value)\b|\b(price|rate|cost) of (gold|silver|petrol|diesel|bitcoin)\b/.test(s) && !/\b(gst|tax)\b/.test(s))
     return "I can't fetch live prices yet, so I won't guess a number. For gold and silver, a jeweller's site or a news site's daily rate page has today's price; for fuel, the oil companies' apps (IndianOil, HPCL, BPCL); for shares, your broker app or NSE/BSE. I can convert currencies at today's rate, though: try \"100 usd to inr\".";
   if (/\b(best|top \d+|top ten|which is better|should i buy|good time to (buy|sell|invest)|worth buying|recommend)\b/.test(s) && /\b(phone|mobile|laptop|bike|car|scooter|tv|movie|movies|film|stock|share|gold|fund|policy|course|college|plan|buy|sell|invest)\b/.test(s))

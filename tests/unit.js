@@ -16,7 +16,7 @@ const src = [
   cut("function memoryAnswer", "function memoryMarkdown"),
   cut("/* ---------- Tools (website v3.8)", "(function addToolsButton")
 ].join("\n");
-eval(src + ";globalThis.P = { attrAsk, filmsOfAsk, cantDo, officeAsk, COMPLAINT_RE, rewriteFollow, personAsk, currencyAsk, filmAsk, winnerAsk, teamAsk, cleanWiki, wikiQuery, agentAsk, siteAsk, checkPlugin, safetyCheck, memoryAnswer, setAgents: a => { agents = a; } };");
+eval(src + ";globalThis.P = { weatherAsk, attrAsk, filmsOfAsk, cantDo, officeAsk, COMPLAINT_RE, rewriteFollow, personAsk, currencyAsk, filmAsk, winnerAsk, teamAsk, cleanWiki, wikiQuery, agentAsk, siteAsk, checkPlugin, safetyCheck, memoryAnswer, setAgents: a => { agents = a; } };");
 P.setAgents([{ name: "Film night", steps: ["who directed {input}"] }]);
 eval(engine.replace(/if \(typeof module[^\n]*\n/, "") + ";globalThis.E = { mathAnswer, convertUnits, timeAnswer, cannedReply, quickFact, fdAnswer, festivalAnswer, howTo, sportsAnswer };");
 const F = JSON.parse(fs.readFileSync(__dirname + "/../knowledge/facts.json", "utf8"));
@@ -188,7 +188,15 @@ t("no: best telugu movies", fo("best telugu movies 2024"), none);
 t("no: horror movies", fo("horror movies"), none);
 const cd = q => !!P.cantDo(q);
 t("live score", cd("india vs australia match score"), true);
-t("weather", cd("whats the weather in hyderabad"), true);
+t("weather not a can't", cd("whats the weather in hyderabad"), false);
+const wxa = q => { const r = P.weatherAsk(q); return r && r.place + " | " + r.day + " | " + r.rain; };
+t("weather hyd tomorrow", wxa("is it going to rain tomorrow in hyd"), "hyd | 1 | true");
+t("weather city", wxa("hyderabad weather"), "hyderabad | 0 | false");
+t("weather no city", wxa("weather today"), " | 0 | false");
+t("no: sun temperature", wxa("what is the temperature of the sun"), none);
+t("no: body temperature", wxa("body temperature normal"), none);
+t("no: rhyme", wxa("rain rain go away"), none);
+t("no: why rain", wxa("why does it rain"), none);
 t("gold rate", cd("gold rate today"), true);
 t("petrol", cd("petrol price in hyderabad"), true);
 t("best phone", cd("what is the best phone under 20000"), true);
