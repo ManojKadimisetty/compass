@@ -2184,7 +2184,8 @@ function ask(q) {
   const fromMem = memoryAnswer(q);
   if (fromMem) return replyLocal(fromMem, "🧠 From your memory");
   const toModel = () => worker.postMessage({ type: "ask", q, hist: historyFor(current) });
-  if (prefs.online && ONLINE_RE.test(q)) {
+  const LOCAL_FIRST = /\b(time|date|day|year|month|timezone|time ?zone|distance|how far|km|kms|miles|where am i|my location|mean|meaning|stand for)\b/i.test(q) && !/\b(news|headlines?|score|who won|match|election|price|rate|weather)\b/i.test(q);
+  if (prefs.online && ONLINE_RE.test(q) && !LOCAL_FIRST) {
     setBubble("Looking this up online…", true);
     onlineAnswer(q).then(r => r ? replyLocal(r.text, "🌐 Online", r.sources) : toModel()).catch(toModel);
     return;
